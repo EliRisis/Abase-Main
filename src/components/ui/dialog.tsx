@@ -24,7 +24,7 @@ export const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-chip p-1 text-muted transition-colors hover:bg-surface-raised hover:text-foreground">
+      <DialogPrimitive.Close aria-label="Close" className="hit-44 absolute right-4 top-4 rounded-chip p-1 text-muted transition-colors hover:bg-surface-raised hover:text-foreground">
         <X size={18} />
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>

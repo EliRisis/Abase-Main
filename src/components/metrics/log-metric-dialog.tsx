@@ -16,6 +16,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { formatTime, parseMetricValue } from "@/lib/parse-input";
 import type { Tables } from "@/lib/database.types";
 
 const initialState: ActionResult = {};
@@ -23,6 +24,10 @@ const initialState: ActionResult = {};
 export function LogMetricDialog({ metric }: { metric: Tables<"metric_definitions"> }) {
   const [open, setOpen] = useState(false);
   const [state, formAction, isPending] = useActionState(logMetricAction, initialState);
+  const [raw, setRaw] = useState("");
+  const [inputError, setInputError] = useState<string | null>(null);
+  // Free text in, clean number out: "4.55s", "7:30", "315 lbs" and "32 in" all work.
+  const parsed = raw.trim() === "" ? null : parseMetricValue(raw, metric.unit);
 
   useEffect(() => {
     if (state.success) {
@@ -45,21 +50,39 @@ export function LogMetricDialog({ metric }: { metric: Tables<"metric_definitions
           <DialogHeader>
             <DialogTitle>Log {metric.name}</DialogTitle>
           </DialogHeader>
-          <form action={formAction} className="flex flex-col gap-section">
+          <form
+            action={formAction}
+            onSubmit={(e) => {
+              if (!parsed || !parsed.ok) {
+                e.preventDefault();
+                setInputError(parsed && !parsed.ok ? parsed.error : "Enter a value.");
+              }
+            }}
+            className="flex flex-col gap-section"
+          >
             <input type="hidden" name="metricId" value={metric.id} />
+            <input type="hidden" name="value" value={parsed?.ok ? parsed.value : ""} />
             <div>
               <Label htmlFor={`value-${metric.id}`}>
                 Value ({metric.unit}), between {metric.min_value} and {metric.max_value}
               </Label>
               <Input
                 id={`value-${metric.id}`}
-                name="value"
-                type="number"
-                step="0.01"
-                min={metric.min_value}
-                max={metric.max_value}
-                required
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                value={raw}
+                onChange={(e) => {
+                  setRaw(e.target.value);
+                  setInputError(null);
+                }}
+                onFocus={(e) => e.currentTarget.select()}
+                aria-invalid={inputError ? true : undefined}
+                aria-describedby={`value-help-${metric.id}`}
               />
+              <p id={`value-help-${metric.id}`} className={inputError ? "mt-2 text-caption text-danger" : "mt-2 text-caption text-muted"}>
+                {inputError ?? (parsed?.ok ? (parsed.hint ?? `Saves as ${metric.unit === "sec" ? formatTime(parsed.value) : `${parsed.value} ${metric.unit}`}`) : null)}
+              </p>
             </div>
             <div>
               <Label htmlFor={`date-${metric.id}`}>Date tested</Label>

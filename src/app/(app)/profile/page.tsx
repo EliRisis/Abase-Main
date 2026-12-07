@@ -3,7 +3,7 @@ import { LogOut, Target } from "@/components/icons";
 import Link from "next/link";
 import { signOutAction } from "@/app/(auth)/actions";
 import { ProfileForm } from "./profile-form";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { PhasePicker } from "@/components/program/phase-picker";
 import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 
@@ -51,9 +51,9 @@ export default async function ProfilePage() {
       <ProfileForm profile={profile} sports={sports ?? []} positions={positions ?? []} />
 
       <form action={signOutAction}>
-        <Button type="submit" variant="outline" className="w-full">
+        <SubmitButton variant="outline" className="w-full">
           <LogOut size={16} /> Log out
-        </Button>
+        </SubmitButton>
       </form>
     </div>
   );

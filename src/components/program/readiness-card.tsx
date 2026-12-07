@@ -101,7 +101,7 @@ export function ReadinessCard({
               {state.error}
             </p>
           )}
-          <Button type="submit" size="sm" disabled={!score} loading={isPending} className="self-end">
+          <Button type="submit" size="sm" variant="secondary" disabled={!score} loading={isPending} className="self-end">
             Check in
           </Button>
         </form>

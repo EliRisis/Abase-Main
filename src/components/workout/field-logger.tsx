@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { updateSetAction } from "@/app/(app)/log/[progressLogId]/actions";
 import { clock, type FieldSpec } from "@/lib/program/sessions";
+import { parseTime } from "@/lib/parse-input";
 import { cn } from "@/lib/utils";
 
 export interface FieldSet {
@@ -52,9 +53,10 @@ export function FieldLogger({
     return () => clearTimeout(t);
   }, [rest]);
 
+  // Accepts 4.62, 4.62s, 0:04.62, 4,62 ... (see parse-input). Blank or unreadable means "no time".
   const parse = (id: string): number | null => {
-    const v = Number(text[id]);
-    return Number.isFinite(v) && v > 0 && v <= 3600 ? v : null;
+    const r = parseTime(text[id] ?? "");
+    return r.ok && r.value <= 3600 ? r.value : null;
   };
 
   function toggle(s: FieldSet) {
@@ -70,7 +72,15 @@ export function FieldLogger({
   }
 
   function saveTime(s: FieldSet) {
+    const raw = text[s.id] ?? "";
+    const r = parseTime(raw);
+    if (raw.trim() !== "" && !r.ok) {
+      toast.error(r.error);
+      return;
+    }
     const time = parse(s.id);
+    // show it back cleaned up: "4,62s" becomes "4.62"
+    setText((t) => ({ ...t, [s.id]: time != null ? String(time) : "" }));
     setSets((prev) => prev.map((x) => (x.id === s.id ? { ...x, resultSeconds: time } : x)));
     if (s.completed) void updateSetAction(s.id, { resultSeconds: time }).catch(() => toast.error("Couldn't save that time."));
   }
@@ -122,7 +132,7 @@ export function FieldLogger({
               <p className="text-label-sm">{rest > 0 ? "Rest" : "Go"}</p>
               <p className="text-stat-xl">{rest > 0 ? clock(rest) : "GO"}</p>
             </div>
-            <button type="button" onClick={() => setRest(null)} className="press border-2 border-primary-foreground px-4 py-2 text-label">
+            <button type="button" onClick={() => setRest(null)} className="press hit-44 border-2 border-primary-foreground px-4 py-2 text-label">
               Skip
             </button>
           </div>
@@ -139,11 +149,11 @@ export function FieldLogger({
             {spec.timed ? (
               <label className="flex flex-1 items-baseline gap-1">
                 <input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  step="0.01"
-                  min="0"
+                  autoComplete="off"
                   placeholder="0.00"
+                  onFocus={(e) => e.currentTarget.select()}
                   aria-label={`Rep ${s.setNumber} time in seconds`}
                   value={text[s.id] ?? ""}
                   onChange={(e) => setText((t) => ({ ...t, [s.id]: e.target.value }))}

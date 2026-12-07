@@ -13,6 +13,7 @@ import {
   type CoachResult,
 } from "@/app/(app)/program/coach/actions";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -89,7 +90,7 @@ export function TargetDatePanel({ target }: { target: { date: string; event: str
         </p>
       )}
       <div className="flex gap-2">
-        <Button size="sm" loading={pending} onClick={save} disabled={!date}>
+        <Button size="sm" variant="secondary" loading={pending} onClick={save} disabled={!date}>
           Save target date
         </Button>
         {target && (
@@ -146,9 +147,18 @@ export function LimitationsPanel({ items }: { items: { id: string; area: Limitat
                 </span>
                 {l.note && <span className="text-muted"> · {l.note}</span>}
               </span>
-              <Button size="icon" variant="ghost" aria-label={`Remove ${BODY_AREA_LABEL[l.area]}`} disabled={pending} onClick={() => run(() => removeLimitationAction(l.id), "Flag removed")}>
-                <Trash2 size={15} className="text-danger" />
-              </Button>
+              <ConfirmDialog
+                trigger={
+                  <Button size="icon" variant="ghost" aria-label={`Remove ${BODY_AREA_LABEL[l.area]}`} disabled={pending}>
+                    <Trash2 size={15} className="text-danger" />
+                  </Button>
+                }
+                title={`Stop going easy on your ${BODY_AREA_LABEL[l.area].toLowerCase()}?`}
+                description="Your upcoming sessions are re-planned without this flag. Anything done or started stays as it is."
+                confirmLabel="Remove flag"
+                onConfirm={() => removeLimitationAction(l.id)}
+                successMessage={(r) => ((r as { rebuilt?: boolean }).rebuilt ? "Flag removed. Your upcoming sessions were re-planned." : "Flag removed")}
+              />
             </li>
           ))}
         </ul>
@@ -194,7 +204,7 @@ export function LimitationsPanel({ items }: { items: { id: string; area: Limitat
           {error}
         </p>
       )}
-      <Button size="sm" className="self-start" loading={pending} onClick={add} disabled={items.length >= 6}>
+      <Button size="sm" variant="secondary" className="self-start" loading={pending} onClick={add} disabled={items.length >= 6}>
         Add flag
       </Button>
       {items.length >= 6 && <p className="text-caption text-muted">You can flag up to 6 areas at once.</p>}
@@ -240,9 +250,18 @@ export function CalendarPanel({ events }: { events: { id: string; date: string; 
                 {new Date(`${e.date}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
                 {e.note && <span className="text-muted"> · {e.note}</span>}
               </span>
-              <Button size="icon" variant="ghost" aria-label="Remove event" disabled={pending} onClick={() => run(() => removeEventAction(e.id), "Event removed")}>
-                <Trash2 size={15} className="text-danger" />
-              </Button>
+              <ConfirmDialog
+                trigger={
+                  <Button size="icon" variant="ghost" aria-label="Remove event" disabled={pending}>
+                    <Trash2 size={15} className="text-danger" />
+                  </Button>
+                }
+                title={`Remove this ${EVENT_TYPE_LABEL[e.type].toLowerCase()}?`}
+                description="Your upcoming sessions are re-planned around the change. Anything done or started stays as it is."
+                confirmLabel="Remove"
+                onConfirm={() => removeEventAction(e.id)}
+                successMessage={(r) => ((r as { rebuilt?: boolean }).rebuilt ? "Event removed. Your upcoming sessions were re-planned." : "Event removed")}
+              />
             </li>
           ))}
         </ul>
@@ -281,7 +300,7 @@ export function CalendarPanel({ events }: { events: { id: string; date: string; 
           {error}
         </p>
       )}
-      <Button size="sm" className="self-start" loading={pending} onClick={add} disabled={!date}>
+      <Button size="sm" variant="secondary" className="self-start" loading={pending} onClick={add} disabled={!date}>
         Add to calendar
       </Button>
     </Panel>

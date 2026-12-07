@@ -7,6 +7,7 @@ import { SessionCard } from "@/components/session/session-card";
 import type { ExerciseLine } from "@/components/session/session-exercises";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { effectiveWeekNumber, isPlanFinished, isoWeekday, WEEKDAY_SHORT } from "@/lib/plan-schedule";
 import { assignModuleSessions, equipmentFor, groupSessions, SESSION_SHORT, sessionsDoneFor, type Session } from "@/lib/program/sessions";
 import { computeStreak } from "@/lib/progress-stats";
@@ -235,9 +236,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           ))}
           {todayAllDone && startInput && (
             <form action={startWorkoutAction.bind(null, startInput)}>
-              <Button type="submit" variant="outline" className="w-full">
+              <SubmitButton variant="outline" className="w-full">
                 Do it again
-              </Button>
+              </SubmitButton>
             </form>
           )}
         </div>

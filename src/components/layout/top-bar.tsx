@@ -69,7 +69,7 @@ export function TopBar({
             <DropdownMenuTrigger asChild>
               <button
                 type="button"
-                className="flex h-9 w-9 items-center justify-center rounded-control bg-surface-raised text-button text-foreground ring-1 ring-border hover:ring-primary"
+                className="hit-44 flex h-9 w-9 items-center justify-center rounded-control bg-surface-raised text-button text-foreground ring-1 ring-border hover:ring-primary"
                 aria-label="Account menu"
               >
                 {initial}

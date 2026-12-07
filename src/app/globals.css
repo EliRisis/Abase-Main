@@ -589,3 +589,32 @@ details[open] > :not(summary) {
     animation: none !important;
   }
 }
+
+/*
+ * Hit area. Makes the tappable area at least 44x44px without changing how big the control looks
+ * (Fitts's law; WCAG 2.5.5). The box itself stays its drawn size; an invisible ::before takes the taps.
+ */
+@utility hit-44 {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+@utility hit-48 {
+  position: relative;
+  &::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 48px);
+    height: max(100%, 48px);
+    transform: translate(-50%, -50%);
+  }
+}

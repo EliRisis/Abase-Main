@@ -6,6 +6,7 @@ import { SessionIcon } from "@/components/session/session-ui";
 import { CountUp } from "@/components/workout/count-up";
 import { SessionFeedback } from "@/components/workout/session-feedback";
 import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { assignModuleSessions, groupSessions, SESSION_LABEL, SESSION_SHORT, sessionsDoneFor, type Session } from "@/lib/program/sessions";
 import { createClient } from "@/lib/supabase/server";
 import type { TrainingSetting } from "@/lib/database.types";
@@ -98,9 +99,9 @@ export default async function SessionDonePage({ params }: { params: Promise<{ pr
               <p className="text-caption text-muted">Today has another session. Start it now or come back to it later.</p>
             </div>
           </div>
-          <Button type="submit" size="lg">
+          <SubmitButton size="lg">
             Start {SESSION_SHORT[next.setting].toLowerCase()}
-          </Button>
+          </SubmitButton>
         </form>
       )}
 

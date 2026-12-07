@@ -169,7 +169,7 @@ export function NewBlockForm({
               <Button variant="outline" onClick={() => setConfirming(false)}>
                 Cancel
               </Button>
-              <Button onClick={confirmArchive}>Archive and start new block</Button>
+              <Button variant="danger" onClick={confirmArchive}>Archive and start new block</Button>
             </div>
           </DialogContent>
         </Dialog>

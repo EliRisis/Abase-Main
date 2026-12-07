@@ -75,7 +75,7 @@ export function WeekStrip({ days, today, selected, editDays }: { days: StripDay[
             aria-label="Previous week"
             onClick={() => goTo(page - 1)}
             disabled={page === 0}
-            className="press flex h-6 w-6 items-center justify-center rounded-control border border-border text-foreground disabled:opacity-30"
+            className="press hit-44 flex h-6 w-6 items-center justify-center rounded-control border border-border text-foreground disabled:opacity-30"
           >
             <ChevronRight size={13} className="rotate-180" />
           </button>
@@ -84,7 +84,7 @@ export function WeekStrip({ days, today, selected, editDays }: { days: StripDay[
             aria-label="Next week"
             onClick={() => goTo(page + 1)}
             disabled={page === weeks.length - 1}
-            className="press flex h-6 w-6 items-center justify-center rounded-control border border-border text-foreground disabled:opacity-30"
+            className="press hit-44 flex h-6 w-6 items-center justify-center rounded-control border border-border text-foreground disabled:opacity-30"
           >
             <ChevronRight size={13} />
           </button>

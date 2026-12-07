@@ -1,10 +1,11 @@
 "use client";
 
-import { Check, CheckCheck, Minus, Plus } from "@/components/icons";
+import { Check, CheckCheck } from "@/components/icons";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { saveSetsAction, updateSetAction } from "@/app/(app)/log/[progressLogId]/actions";
 import { Button } from "@/components/ui/button";
+import { parseReps, parseWeight, type Parsed, type WeightUnit } from "@/lib/parse-input";
 import { cn } from "@/lib/utils";
 
 export interface LoggerSet {
@@ -14,6 +15,8 @@ export interface LoggerSet {
   reps: number | null;
   weight: number | null;
   completed: boolean;
+  /** What they did on this set last time, e.g. "185 × 5". */
+  previous?: string | null;
 }
 
 export interface ExerciseLoggerProps {
@@ -31,33 +34,70 @@ export interface ExerciseLoggerProps {
   sets: LoggerSet[];
 }
 
-function Stepper({ value, onChange, step, min, label }: { value: number | null; onChange: (v: number) => void; step: number; min: number; label: string }) {
-  const v = value ?? 0;
+/** One number cell in a set row. Free text while typing; parsed and cleaned up when the field is left. */
+function NumberCell({
+  label,
+  value,
+  parse,
+  numeric,
+  onCommit,
+  className,
+}: {
+  label: string;
+  value: number | null;
+  parse: (raw: string) => Parsed<number>;
+  numeric?: boolean;
+  onCommit: (v: number, hint?: string) => void;
+  className?: string;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const shown = text ?? (value != null ? String(value) : "");
+  function commit() {
+    if (text === null) return;
+    if (text.trim() === "") {
+      setText(null);
+      setError(null);
+      return;
+    }
+    const r = parse(text);
+    if (!r.ok) {
+      setError(r.error);
+      toast.error(r.error);
+      return;
+    }
+    setError(null);
+    setText(null);
+    onCommit(r.value, r.hint);
+  }
   return (
-    <div className="flex h-12 w-[6.25rem] shrink-0 items-center rounded-control border border-border-strong bg-background">
-      <button type="button" aria-label={`Less ${label}`} onClick={() => onChange(Math.max(min, +(v - step).toFixed(2)))} className="press flex h-full w-7 items-center justify-center text-muted hover:text-foreground">
-        <Minus size={14} />
-      </button>
-      <input
-        type="number"
-        inputMode="decimal"
-        aria-label={label}
-        value={value ?? ""}
-        placeholder="0"
-        onChange={(e) => onChange(e.target.value === "" ? min : Number(e.target.value))}
-        className="text-stat-sm h-full w-11 min-w-0 bg-transparent text-center outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
-      />
-      <button type="button" aria-label={`More ${label}`} onClick={() => onChange(+(v + step).toFixed(2))} className="press flex h-full w-7 items-center justify-center text-muted hover:text-foreground">
-        <Plus size={14} />
-      </button>
-    </div>
+    <input
+      type="text"
+      inputMode={numeric ? "numeric" : "decimal"}
+      autoComplete="off"
+      aria-label={label}
+      aria-invalid={error ? true : undefined}
+      value={shown}
+      placeholder="0"
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
+      className={cn(
+        "text-stat-sm h-12 min-w-0 shrink-0 rounded-control border bg-background text-center outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        error ? "border-danger" : "border-border-strong",
+        className,
+      )}
+    />
   );
 }
 
 export function ExerciseLogger(props: ExerciseLoggerProps) {
   const [sets, setSets] = useState(props.sets);
   const [pending, start] = useTransition();
-  const step = props.unit === "kg" ? 2.5 : 5;
+  const weightUnit: WeightUnit = props.unit === "kg" ? "kg" : "lb";
   const allDone = sets.every((s) => s.completed);
 
   function patch(id: string, change: Partial<LoggerSet>) {
@@ -109,27 +149,42 @@ export function ExerciseLogger(props: ExerciseLoggerProps) {
         </Button>
       </div>
       <div className="flex flex-col gap-2 p-card-sm">
+        {/* Read left to right like Strong: Set · Previous · Weight · Reps · Check. */}
         <div className="text-label-sm flex items-center gap-1 text-muted">
           <span className="w-7 shrink-0 text-center">Set</span>
-          {props.countsReps && <span className="w-[6.25rem] shrink-0 text-center">Reps</span>}
-          {props.showWeight && <span className="w-[6.25rem] shrink-0 text-center">Weight ({props.unit})</span>}
+          <span className="min-w-0 flex-1">Previous</span>
+          {props.showWeight && <span className="w-[4.5rem] shrink-0 text-center">{props.unit}</span>}
+          <span className="w-14 shrink-0 text-center">Reps</span>
+          <span className="w-12 shrink-0" aria-hidden="true" />
         </div>
         {sets.map((s) => (
           <div key={s.id} className={cn("flex items-center gap-1", s.completed && "[&>*:not(button)]:opacity-60")}>
             <span className="text-stat-sm w-7 shrink-0 text-center text-muted">{s.setNumber}</span>
-            {props.countsReps ? (
-              <Stepper label={`Set ${s.setNumber} reps`} value={s.reps} step={1} min={0} onChange={(v) => patch(s.id, { reps: Math.round(v) })} />
-            ) : (
-              <span className="text-heading flex h-12 items-center text-muted">{props.prescription.split("×").pop()?.trim()}</span>
+            <span className="min-w-0 flex-1 truncate text-caption text-muted">{s.previous ?? "-"}</span>
+            {props.showWeight && (
+              <NumberCell
+                label={`Set ${s.setNumber} weight in ${props.unit}`}
+                value={s.weight}
+                parse={(raw) => parseWeight(raw, weightUnit)}
+                onCommit={(v, hint) => {
+                  if (hint) toast(hint);
+                  patch(s.id, { weight: v });
+                }}
+                className="w-[4.5rem]"
+              />
             )}
-            {props.showWeight && <Stepper label={`Set ${s.setNumber} weight`} value={s.weight} step={step} min={0} onChange={(v) => patch(s.id, { weight: v })} />}
+            {props.countsReps ? (
+              <NumberCell label={`Set ${s.setNumber} reps`} value={s.reps} parse={parseReps} numeric onCommit={(v) => patch(s.id, { reps: v })} className="w-14" />
+            ) : (
+              <span className="text-heading flex h-12 min-w-14 shrink-0 items-center justify-center px-1 text-muted">{props.prescription.split("×").pop()?.trim()}</span>
+            )}
             <button
               type="button"
               onClick={() => toggle(s)}
               aria-pressed={s.completed}
               aria-label={`Mark set ${s.setNumber} complete`}
               className={cn(
-                "press ml-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-control border-2",
+                "press flex h-12 w-12 shrink-0 items-center justify-center rounded-control border-2",
                 s.completed ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted hover:border-foreground hover:text-foreground",
               )}
             >

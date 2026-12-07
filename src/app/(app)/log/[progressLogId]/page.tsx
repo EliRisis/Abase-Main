@@ -36,8 +36,12 @@ interface Card {
   unit: string;
   mode: PrescriptionMode | null;
   session: Session;
+  /** warmup / main / secondary / accessory / finisher; null for module workouts, which have no blocks. */
+  block: string | null;
   logs: SetLog[];
 }
+
+const BLOCK_LABEL: Record<string, string> = { warmup: "Warm-up", main: "Main", secondary: "Secondary", accessory: "Accessory", finisher: "Finisher" };
 
 export default async function LogWorkoutPage({ params }: { params: Promise<{ progressLogId: string }> }) {
   const { progressLogId } = await params;
@@ -92,6 +96,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
       unit: r.weight_unit,
       mode: (r.exercise as unknown as ExerciseMeta)?.prescription_mode ?? null,
       session: logSession ?? (r.setting === "field" ? "field" : r.setting === "recovery" ? "recovery" : "weight_room"),
+      block: r.block ?? null,
       logs: logs.filter((l) => l.program_day_exercise_id === r.id).sort((a, b) => a.set_number - b.set_number),
     }));
   } else {
@@ -116,6 +121,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
         unit: own[0]?.weight_unit ?? "lb",
         mode: ex?.prescription_mode ?? null,
         session: sessionOf(ex),
+        block: null,
         logs: own,
       };
     });
@@ -142,6 +148,13 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
     }
   }
   const remaining = logs.filter((l) => !l.completed).length;
+  // Miller's law: no unbroken list over 7. Program sessions group by block, in the order the blocks appear.
+  const groups: { block: string | null; cards: Card[] }[] = [];
+  for (const c of cards) {
+    const last = groups[groups.length - 1];
+    if (last && last.block === c.block) last.cards.push(c);
+    else groups.push({ block: c.block, cards: [c] });
+  }
   const finishLabel = session === "weight_room" ? "Finish weight room" : session === "field" ? "Finish field session" : "Finish recovery";
 
   return (
@@ -165,7 +178,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
             </span>
           </div>
         </div>
-        <Link href={isProgramSession ? "/today" : "/dashboard"} className="rounded-control p-2 text-muted transition-colors hover:text-foreground" aria-label="Cancel and go back">
+        <Link href={isProgramSession ? "/today" : "/dashboard"} className="hit-44 rounded-control p-2 text-muted transition-colors hover:text-foreground" aria-label="Cancel and go back">
           <X size={22} />
         </Link>
       </div>
@@ -184,66 +197,72 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
 
       {session !== "field" && <CompleteAllButton progressLogId={progressLog.id} remaining={remaining} />}
 
-      <div className="flex flex-col gap-section">
-        {cards.map((c) => {
-          const range = parseRepRange(c.reps);
-          const prev = c.exerciseId ? last.get(c.exerciseId) : undefined;
-          const loaded = c.mode === "loaded" || c.logs.some((l) => l.weight != null);
-          const ticked = c.logs.filter((l) => l.completed).length;
+      <div className="flex flex-col gap-page">
+        {groups.map((g) => (
+          <section key={g.block ?? "all"} className="flex flex-col gap-section" aria-label={g.block ? BLOCK_LABEL[g.block] ?? g.block : undefined}>
+            {g.block && <h2 className="text-label text-muted">{BLOCK_LABEL[g.block] ?? g.block}</h2>}
+            {g.cards.map((c) => {
+              const range = parseRepRange(c.reps);
+              const prev = c.exerciseId ? last.get(c.exerciseId) : undefined;
+              const loaded = c.mode === "loaded" || c.logs.some((l) => l.weight != null);
+              const ticked = c.logs.filter((l) => l.completed).length;
 
-          if (c.session === "field") {
-            const spec = fieldSpec(c.reps);
-            return (
-              <FieldLogger
-                key={`${c.key}:${ticked}`}
-                name={c.name}
-                spec={spec}
-                restSeconds={c.rest}
-                note={c.note}
-                best={c.exerciseId ? (best.get(c.exerciseId) ?? null) : null}
-                sets={c.logs.map((l) => ({ id: l.id, setNumber: l.set_number, completed: l.completed, resultSeconds: l.result_seconds != null ? Number(l.result_seconds) : null }))}
-              />
-            );
-          }
-          if (c.session === "recovery") {
-            return (
-              <RecoveryLogger
-                key={`${c.key}:${ticked}`}
-                name={c.name}
-                prescription={`${c.sets} × ${c.reps}`}
-                note={c.note}
-                sets={c.logs.map((l) => ({ id: l.id, setNumber: l.set_number, completed: l.completed }))}
-              />
-            );
-          }
-          const sets: LoggerSet[] = c.logs.map((l) => ({
-            id: l.id,
-            setNumber: l.set_number,
-            reps: l.reps_completed ?? range?.max ?? null,
-            weight: l.weight != null ? Number(l.weight) : c.target,
-            completed: l.completed,
-          }));
-          return (
-            <ExerciseLogger
-              key={`${c.key}:${ticked}`}
-              name={c.name}
-              prescription={`${c.sets} sets × ${c.reps}${c.target ? ` @ ${c.target} ${c.unit}` : ""}`}
-              note={c.note}
-              restSeconds={c.rest}
-              lastTime={
-                prev
-                  ? `Last time: ${prev.weight} ${prev.unit} × ${prev.reps.join(", ")}`
-                  : loaded && c.target == null
-                    ? "First time: pick a weight you can lift for all the reps with about 2 left in the tank. Abase remembers it and builds from there."
-                    : null
+              if (c.session === "field") {
+                const spec = fieldSpec(c.reps);
+                return (
+                  <FieldLogger
+                    key={`${c.key}:${ticked}`}
+                    name={c.name}
+                    spec={spec}
+                    restSeconds={c.rest}
+                    note={c.note}
+                    best={c.exerciseId ? (best.get(c.exerciseId) ?? null) : null}
+                    sets={c.logs.map((l) => ({ id: l.id, setNumber: l.set_number, completed: l.completed, resultSeconds: l.result_seconds != null ? Number(l.result_seconds) : null }))}
+                  />
+                );
               }
-              countsReps={!!range}
-              showWeight={loaded}
-              unit={prev?.unit ?? c.unit}
-              sets={sets}
-            />
-          );
-        })}
+              if (c.session === "recovery") {
+                return (
+                  <RecoveryLogger
+                    key={`${c.key}:${ticked}`}
+                    name={c.name}
+                    prescription={`${c.sets} × ${c.reps}`}
+                    note={c.note}
+                    sets={c.logs.map((l) => ({ id: l.id, setNumber: l.set_number, completed: l.completed }))}
+                  />
+                );
+              }
+              const sets: LoggerSet[] = c.logs.map((l, i) => ({
+                id: l.id,
+                setNumber: l.set_number,
+                previous: prev && prev.reps[i] != null ? `${prev.weight != null ? `${prev.weight} × ` : ""}${prev.reps[i]}` : null,
+                reps: l.reps_completed ?? range?.max ?? null,
+                weight: l.weight != null ? Number(l.weight) : c.target,
+                completed: l.completed,
+              }));
+              return (
+                <ExerciseLogger
+                  key={`${c.key}:${ticked}`}
+                  name={c.name}
+                  prescription={`${c.sets} sets × ${c.reps}${c.target ? ` @ ${c.target} ${c.unit}` : ""}`}
+                  note={c.note}
+                  restSeconds={c.rest}
+                  lastTime={
+                    prev
+                      ? `Last time: ${prev.weight} ${prev.unit} × ${prev.reps.join(", ")}`
+                      : loaded && c.target == null
+                        ? "First time: pick a weight you can lift for all the reps with about 2 left in the tank. Abase remembers it and builds from there."
+                        : null
+                  }
+                  countsReps={!!range}
+                  showWeight={loaded}
+                  unit={prev?.unit ?? c.unit}
+                  sets={sets}
+                />
+              );
+            })}
+          </section>
+        ))}
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background p-card-sm safe-bottom sm:sticky sm:border-t-0 sm:bg-transparent sm:p-0">

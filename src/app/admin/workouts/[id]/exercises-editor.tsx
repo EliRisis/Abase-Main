@@ -14,6 +14,7 @@ import {
   type ExerciseRowResult,
 } from "../actions";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -112,19 +113,21 @@ export function ExercisesEditor({
                 {we.rest_seconds ? ` · rest ${we.rest_seconds}s` : ""}
               </p>
             </div>
-            <Button variant="ghost" size="icon" onClick={() => setEditing(we)}>
+            <Button variant="ghost" size="icon" aria-label={`Edit ${we.exercise?.name ?? "exercise"}`} onClick={() => setEditing(we)}>
               <Pencil size={15} />
             </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => {
-                void removeWorkoutExerciseAction(we.id, workoutId);
-                toast.success("Removed");
-              }}
-            >
-              <Trash2 size={15} className="text-danger" />
-            </Button>
+            <ConfirmDialog
+              trigger={
+                <Button variant="ghost" size="icon" aria-label={`Remove ${we.exercise?.name ?? "exercise"}`}>
+                  <Trash2 size={15} className="text-danger" />
+                </Button>
+              }
+              title={`Remove ${we.exercise?.name ?? "this exercise"}?`}
+              description="It comes out of this workout for every plan that uses it."
+              confirmLabel="Remove"
+              onConfirm={() => removeWorkoutExerciseAction(we.id, workoutId)}
+              successMessage="Removed"
+            />
           </div>
         ))}
       </div>

@@ -1,7 +1,7 @@
 import { CheckCircle2 } from "@/components/icons";
 import { SessionExercises, type ExerciseLine } from "@/components/session/session-exercises";
 import { SessionHeader } from "@/components/session/session-ui";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import type { Session } from "@/lib/program/sessions";
 
 /**
@@ -35,7 +35,7 @@ export function SessionCard({
   const work = lines.filter((l) => l.block !== "warmup").length;
   const bits = [`${work} exercise${work === 1 ? "" : "s"}`, minutes ? `~${minutes} min` : null, equipment && equipment.length ? `Bring: ${equipment.join(", ")}` : session === "field" ? "Bring: cones, a clear space" : null];
   return (
-    <section className="surface-card overflow-hidden" aria-label={`${session.replace("_", " ")} session`}>
+    <section className="surface-card overflow-clip" aria-label={`${session.replace("_", " ")} session`}>
       <SessionHeader
         session={session}
         positionSlug={positionSlug}
@@ -54,10 +54,10 @@ export function SessionCard({
           <>
             <SessionExercises session={session} lines={lines} />
             {action && (
-              <form action={action}>
-                <Button type="submit" size="lg" className="w-full">
+              <form action={action} className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 sm:static">
+                <SubmitButton size="lg" className="w-full">
                   {startLabel ?? (status === "started" ? "Continue session" : "Start session")}
-                </Button>
+                </SubmitButton>
               </form>
             )}
           </>
