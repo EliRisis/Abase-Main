@@ -14,7 +14,7 @@ export function PlanCard({ plan }: { plan: PlanWithRelations }) {
   return (
     <Link
       href={`/plans/${plan.slug}`}
-      className="group flex flex-col overflow-hidden surface-card transition hover:border-foreground/50"
+      className="group flex flex-col overflow-hidden surface-card transition-colors hover:border-foreground/50"
     >
       <div className="lane-stripes flex h-24 items-end justify-between gap-3 border-b border-border p-card-sm">
         <span className="text-title leading-none">{plan.sport?.name ?? "Training"}</span>
@@ -44,7 +44,7 @@ export function PlanCard({ plan }: { plan: PlanWithRelations }) {
           </span>
           <ChevronRight
             size={16}
-            className="text-muted transition group-hover:translate-x-0.5 group-hover:text-primary-text"
+            className="text-muted transition-[color,translate] group-hover:translate-x-0.5 group-hover:text-primary-text"
           />
         </div>
       </div>

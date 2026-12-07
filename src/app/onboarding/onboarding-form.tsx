@@ -133,7 +133,7 @@ export function OnboardingForm({
                     }
                   }}
                   className={cn(
-                    "flex flex-col items-center gap-3 rounded-card border p-card text-center transition",
+                    "flex flex-col items-center gap-3 rounded-card border p-card text-center transition-colors",
                     sportId === sport.id
                       ? "border-primary bg-surface-raised ring-2 ring-primary"
                       : "border-border bg-surface hover:bg-surface-raised",
@@ -162,7 +162,7 @@ export function OnboardingForm({
                   type="button"
                   onClick={() => setPositionId(position.id)}
                   className={cn(
-                    "flex items-center justify-between rounded-control border p-4 text-left transition",
+                    "flex items-center justify-between rounded-control border p-4 text-left transition-colors",
                     positionId === position.id
                       ? "border-primary bg-surface-raised ring-2 ring-primary"
                       : "border-border bg-surface hover:bg-surface-raised",
@@ -201,7 +201,7 @@ export function OnboardingForm({
                   type="button"
                   onClick={() => setLevel(l.value)}
                   className={cn(
-                    "flex items-center justify-between rounded-control border p-4 text-left transition",
+                    "flex items-center justify-between rounded-control border p-4 text-left transition-colors",
                     level === l.value
                       ? "border-primary bg-surface-raised ring-2 ring-primary"
                       : "border-border bg-surface hover:bg-surface-raised",

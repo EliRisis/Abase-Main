@@ -38,7 +38,7 @@ export function AdminNav() {
             key={item.href}
             href={item.href}
             className={cn(
-              "flex shrink-0 items-center gap-2 whitespace-nowrap border-l-[3px] px-4 py-3 text-button transition",
+              "flex shrink-0 items-center gap-2 whitespace-nowrap border-l-[3px] px-4 py-3 text-button transition-colors",
               active
                 ? "border-primary bg-surface-raised text-foreground"
                 : "border-transparent text-muted hover:bg-surface hover:text-foreground",

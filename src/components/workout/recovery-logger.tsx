@@ -43,11 +43,11 @@ export function RecoveryLogger({ name, prescription, note, sets: initial }: { na
             aria-pressed={s.completed}
             aria-label={`Round ${s.setNumber} of ${name}`}
             className={cn(
-              "flex h-11 w-11 items-center justify-center rounded-control border-2 transition",
+              "press flex h-11 w-11 items-center justify-center rounded-control border-2",
               s.completed ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted hover:border-foreground",
             )}
           >
-            {s.completed ? <Check size={18} strokeWidth={3} /> : <span className="text-stat-xs">{s.setNumber}</span>}
+            {s.completed ? <Check size={18} strokeWidth={3} className="check-draw" /> : <span className="text-stat-xs">{s.setNumber}</span>}
           </button>
         ))}
       </div>

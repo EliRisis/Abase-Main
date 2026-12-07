@@ -1,8 +1,9 @@
-import { CheckCircle2 } from "@/components/icons";
+import { Check, CheckCircle2 } from "@/components/icons";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { startWorkoutAction } from "@/app/(app)/dashboard/actions";
 import { SessionIcon } from "@/components/session/session-ui";
+import { CountUp } from "@/components/workout/count-up";
 import { SessionFeedback } from "@/components/workout/session-feedback";
 import { Button } from "@/components/ui/button";
 import { assignModuleSessions, groupSessions, SESSION_LABEL, SESSION_SHORT, sessionsDoneFor, type Session } from "@/lib/program/sessions";
@@ -63,18 +64,26 @@ export default async function SessionDonePage({ params }: { params: Promise<{ pr
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-page py-6">
-      <div className="flex flex-col gap-2">
-        <p className="text-label flex items-center gap-2 text-primary-text">
-          {session ? <SessionIcon session={session} size={18} /> : <CheckCircle2 size={18} />} {session ? `${SESSION_LABEL[session]} done` : "Session done"}
-        </p>
-        <h1 className="text-display">{title}</h1>
+    <div className="motion-stage mx-auto flex w-full max-w-md flex-col gap-page py-6">
+      {/* Staged: (1) check draws, (2) headline drops in, (3) stats count up, (4) feedback fades in. */}
+      <div className="flex flex-col gap-section">
+        <span className="flex h-16 w-16 items-center justify-center rounded-card bg-primary text-primary-foreground">
+          <Check size={40} strokeWidth={3} className="stage-check" />
+        </span>
+        <div className="stage-drop flex flex-col gap-2">
+          <p className="text-label flex items-center gap-2 text-primary-text">
+            {session ? <SessionIcon session={session} size={18} /> : <CheckCircle2 size={18} />} {session ? `${SESSION_LABEL[session]} done` : "Session done"}
+          </p>
+          <h1 className="text-display">{title}</h1>
+        </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="stage-3 grid grid-cols-3 gap-2">
         {stats.map(([n, u], i) => (
           <div key={i} className={i === 0 ? "bg-primary p-3 text-primary-foreground" : "surface-card p-3"}>
-            <div className="text-stat">{n}</div>
+            <div className="text-stat">
+              <CountUp value={n} />
+            </div>
             <div className={i === 0 ? "text-label-sm mt-1" : "text-label-sm mt-1 text-muted"}>{u}</div>
           </div>
         ))}
@@ -95,7 +104,7 @@ export default async function SessionDonePage({ params }: { params: Promise<{ pr
         </form>
       )}
 
-      <section className="flex flex-col gap-3 surface-card p-card">
+      <section className="stage-4 flex flex-col gap-3 surface-card p-card">
         <h2 className="text-heading">How did that feel?</h2>
         <SessionFeedback progressLogId={log.id} initial={log.feedback} />
       </section>

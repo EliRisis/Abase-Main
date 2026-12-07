@@ -90,7 +90,7 @@ export const AttrMobilityIcon = MobilityIcon;
 export const Plus = make("Plus", <path d="M12 4v16M4 12h16" />);
 export const Minus = make("Minus", <path d="M4 12h16" />);
 export const X = make("X", <path d="M5 5l14 14M19 5L5 19" />);
-export const Check = make("Check", <path d="M4 12.5l5.5 5.5L20 6.5" />);
+export const Check = make("Check", <path pathLength={1} d="M4 12.5l5.5 5.5L20 6.5" />);
 export const CheckCheck = make("CheckCheck", <path d="M1.5 12.5l5 5L15 8M10.5 16l2 2L22 8" />);
 export const CheckCircle2 = make(
   "CheckCircle2",

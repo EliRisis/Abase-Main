@@ -44,11 +44,11 @@ export function DayChips({
               onClick={() => toggle(d)}
               disabled={(!on && atMax) || (on && value.length <= MIN_TRAINING_DAYS)}
               className={cn(
-                "flex h-11 flex-col items-center justify-center gap-1 rounded-control border text-label transition disabled:opacity-40",
+                "press flex h-11 flex-col items-center justify-center gap-1 rounded-control border text-label disabled:opacity-40",
                 on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-surface-raised",
               )}
             >
-              {on ? <Check size={14} strokeWidth={3} /> : letter}
+              {on ? <Check size={14} strokeWidth={3} className="check-draw" /> : letter}
             </button>
           );
         })}

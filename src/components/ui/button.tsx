@@ -4,14 +4,14 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-button transition active:translate-y-px disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-control text-button transition-[color,background-color,border-color,filter,transform,translate,scale] duration-fast ease-out active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
   {
     variants: {
       variant: {
         primary:
-          "bg-primary text-primary-foreground hover:brightness-105",
+          "lip [--lip-color:color-mix(in_srgb,var(--primary)_58%,black)] bg-primary text-primary-foreground hover:brightness-105",
         secondary:
-          "bg-surface-raised text-foreground border border-border hover:bg-surface",
+          "lip [--lip-color:color-mix(in_srgb,var(--surface-raised)_62%,black)] bg-surface-raised text-foreground border border-border hover:bg-surface",
         outline:
           "border-2 border-foreground/70 bg-transparent text-foreground hover:bg-foreground hover:text-background",
         ghost: "bg-transparent text-foreground hover:bg-surface-raised",

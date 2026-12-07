@@ -50,7 +50,7 @@ export default async function ProgramHistoryPage() {
         <ul className="flex flex-col gap-2">
           {(programs ?? []).map((p) => (
             <li key={p.id}>
-              <Link href={`/program/history/${p.id}`} className="surface-card flex items-center justify-between gap-3 p-card-sm transition hover:border-foreground/50">
+              <Link href={`/program/history/${p.id}`} className="surface-card flex items-center justify-between gap-3 p-card-sm transition-colors hover:border-foreground/50">
                 <PositionIcon slug={p.position_id ? posSlug.get(p.position_id) : null} name={p.position_id ? posName.get(p.position_id) : ""} size={40} className="rounded-card" />
                 <div className="min-w-0 flex-1">
                   <p className="text-heading">

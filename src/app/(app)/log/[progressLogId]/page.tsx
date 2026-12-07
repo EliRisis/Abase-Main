@@ -165,7 +165,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
             </span>
           </div>
         </div>
-        <Link href={isProgramSession ? "/today" : "/dashboard"} className="rounded-control p-2 text-muted transition hover:text-foreground" aria-label="Cancel and go back">
+        <Link href={isProgramSession ? "/today" : "/dashboard"} className="rounded-control p-2 text-muted transition-colors hover:text-foreground" aria-label="Cancel and go back">
           <X size={22} />
         </Link>
       </div>

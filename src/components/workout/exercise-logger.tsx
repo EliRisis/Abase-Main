@@ -35,7 +35,7 @@ function Stepper({ value, onChange, step, min, label }: { value: number | null; 
   const v = value ?? 0;
   return (
     <div className="flex h-12 w-[6.25rem] shrink-0 items-center rounded-control border border-border-strong bg-background">
-      <button type="button" aria-label={`Less ${label}`} onClick={() => onChange(Math.max(min, +(v - step).toFixed(2)))} className="flex h-full w-7 items-center justify-center text-muted hover:text-foreground">
+      <button type="button" aria-label={`Less ${label}`} onClick={() => onChange(Math.max(min, +(v - step).toFixed(2)))} className="press flex h-full w-7 items-center justify-center text-muted hover:text-foreground">
         <Minus size={14} />
       </button>
       <input
@@ -47,7 +47,7 @@ function Stepper({ value, onChange, step, min, label }: { value: number | null; 
         onChange={(e) => onChange(e.target.value === "" ? min : Number(e.target.value))}
         className="text-stat-sm h-full w-11 min-w-0 bg-transparent text-center outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
       />
-      <button type="button" aria-label={`More ${label}`} onClick={() => onChange(+(v + step).toFixed(2))} className="flex h-full w-7 items-center justify-center text-muted hover:text-foreground">
+      <button type="button" aria-label={`More ${label}`} onClick={() => onChange(+(v + step).toFixed(2))} className="press flex h-full w-7 items-center justify-center text-muted hover:text-foreground">
         <Plus size={14} />
       </button>
     </div>
@@ -129,11 +129,11 @@ export function ExerciseLogger(props: ExerciseLoggerProps) {
               aria-pressed={s.completed}
               aria-label={`Mark set ${s.setNumber} complete`}
               className={cn(
-                "ml-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-control border-2 transition",
+                "press ml-auto flex h-12 w-12 shrink-0 items-center justify-center rounded-control border-2",
                 s.completed ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted hover:border-foreground hover:text-foreground",
               )}
             >
-              <Check size={20} strokeWidth={3} />
+              <Check size={20} strokeWidth={3} className={s.completed ? "check-draw" : undefined} />
             </button>
           </div>
         ))}

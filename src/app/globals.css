@@ -93,6 +93,157 @@
   --font-display: var(--font-display);
 }
 
+/*
+ * MOTION
+ * -------------------------------------------------------------------------------------------
+ * The more often something is used, the less it animates.
+ *   tier 1 (constant: set checks, steppers, nav, week strip)  press scale, no bounce   --dur-instant
+ *   tier 2 (a few times a session: buttons, dialogs, menus)   short fades and scales   --dur-fast / --dur-base
+ *   tier 3 (rare: finish workout, done screen, a new PR)      staged, may overshoot    --dur-base / --dur-slow
+ * Nothing runs longer than --dur-slow as one step. Exits use --dur-fast, entrances --dur-base.
+ * Only transform, opacity (and stroke-dashoffset for check marks) are animated. `linear` is only for
+ * bars that track real time (the rest timer). Use these tokens, never raw ms or cubic-bezier values.
+ */
+:root {
+  --dur-instant: 90ms;
+  --dur-fast: 160ms;
+  --dur-base: 220ms;
+  --dur-slow: 280ms;
+}
+
+/* Replaces Tailwind's stock curves, so `ease-out` etc. and every bare `transition-*` use the Abase ones. */
+@theme static {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-overshoot: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --default-transition-duration: var(--dur-fast);
+  --default-transition-timing-function: var(--ease-out);
+}
+
+@utility duration-instant {
+  --tw-duration: var(--dur-instant);
+  transition-duration: var(--dur-instant);
+}
+@utility duration-fast {
+  --tw-duration: var(--dur-fast);
+  transition-duration: var(--dur-fast);
+}
+@utility duration-base {
+  --tw-duration: var(--dur-base);
+  transition-duration: var(--dur-base);
+}
+@utility duration-slow {
+  --tw-duration: var(--dur-slow);
+  transition-duration: var(--dur-slow);
+}
+
+/* Tier 1 press: the element dips to 96% while the finger is down and springs back on release. */
+@utility press {
+  transition-property: transform, translate, scale, color, background-color, border-color;
+  transition-duration: var(--dur-instant);
+  transition-timing-function: var(--ease-out);
+  &:active:not(:disabled) {
+    scale: 0.96;
+  }
+}
+
+/* Physical depth without shadows: a 3px bottom lip that compresses to 1px as the element is pushed down 2px. */
+@utility lip {
+  box-shadow: inset 0 -3px 0 var(--lip-color, var(--border-strong));
+  &:active:not(:disabled) {
+    box-shadow: inset 0 -1px 0 var(--lip-color, var(--border-strong));
+    translate: 0 2px;
+  }
+}
+/* A tappable card whose tap target is its <summary>: the card compresses while the summary is pressed. */
+@utility lip-card {
+  box-shadow: inset 0 -3px 0 var(--border-strong);
+  transition: translate var(--dur-instant) var(--ease-out);
+  &:has(> summary:active) {
+    box-shadow: inset 0 -1px 0 var(--border-strong);
+    translate: 0 2px;
+  }
+}
+
+/* Check marks draw in. The path needs pathLength="1" (the Check icon has it). */
+@utility check-draw {
+  & path {
+    stroke-dasharray: 1;
+    animation: check-draw var(--dur-instant) var(--ease-out) both;
+  }
+}
+
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+/* Radix dialog: overlay fades, only the dialog itself moves. */
+@utility anim-overlay {
+  &[data-state="open"] {
+    animation: fade-in var(--dur-fast) var(--ease-out);
+  }
+  &[data-state="closed"] {
+    animation: fade-out var(--dur-fast) var(--ease-in) forwards;
+  }
+}
+@utility anim-dialog {
+  &[data-state="open"] {
+    animation: dialog-in var(--dur-base) var(--ease-out);
+  }
+  &[data-state="closed"] {
+    animation: dialog-out var(--dur-fast) var(--ease-in) forwards;
+  }
+}
+/* Menus and select lists grow from the trigger's edge (Radix sets the origin variable). */
+@utility anim-pop {
+  &[data-state="open"] {
+    animation: pop-in var(--dur-fast) var(--ease-out);
+  }
+  &[data-state="closed"] {
+    animation: pop-out var(--dur-fast) var(--ease-in) forwards;
+  }
+}
+
 @theme {
   --text-subheading: 0.875rem;
   --text-subheading--line-height: 1.25rem;
@@ -276,5 +427,165 @@ body {
   }
   .safe-top {
     padding-top: env(safe-area-inset-top);
+  }
+}
+
+/* Expanding <details>: the box grows to its height first, then the contents settle in 40ms later.
+   Browsers without ::details-content / interpolate-size simply open instantly. */
+:root {
+  interpolate-size: allow-keywords;
+}
+details::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition:
+    block-size var(--dur-base) var(--ease-out),
+    content-visibility var(--dur-base) allow-discrete;
+}
+details[open]::details-content {
+  block-size: auto;
+}
+details[open] > :not(summary) {
+  animation: fade-in var(--dur-fast) var(--ease-out) 40ms both;
+}
+
+/* Toasts (sonner) slide in from the top in --dur-base instead of sonner's 400ms. */
+:root [data-sonner-toast] {
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease-out);
+}
+:root [data-sonner-toast][data-removed="true"] {
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-in);
+}
+
+/* Reduced motion: nothing moves or scales. Opacity fades stay (they help show what changed), everything else is cut. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::details-content {
+    transition-property: opacity, color, background-color, border-color !important;
+    scroll-behavior: auto !important;
+  }
+  .press:active,
+  .lip:active,
+  .lip-card:has(> summary:active) {
+    scale: none !important;
+    translate: none !important;
+  }
+  [data-state="open"],
+  [data-state="closed"],
+  details[open] > :not(summary) {
+    animation-name: fade-in !important;
+  }
+  [data-state="closed"] {
+    animation-name: fade-out !important;
+  }
+  .check-draw path {
+    animation: none !important;
+  }
+}
+
+/*
+ * Tier 3 staging (session done screen). One thing at a time: each step runs --dur-slow and starts
+ * 60ms after the previous one ends. Nothing here blocks taps; elements are clickable while invisible.
+ */
+.motion-stage {
+  --stage-step: calc(var(--dur-slow) + 60ms);
+}
+@keyframes drop-squash {
+  0% {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(0) scale(1.04, 0.92);
+  }
+  100% {
+    transform: none;
+  }
+}
+@utility stage-check {
+  & path {
+    stroke-dasharray: 1;
+    animation: check-draw var(--dur-slow) var(--ease-out) both;
+  }
+}
+@utility stage-drop {
+  transform-origin: 50% 100%;
+  animation: drop-squash var(--dur-slow) var(--ease-out) var(--stage-step) both;
+}
+@utility stage-3 {
+  animation: fade-in var(--dur-base) var(--ease-out) calc(var(--stage-step) * 2) both;
+}
+@utility stage-4 {
+  animation: fade-in var(--dur-base) var(--ease-out) calc(var(--stage-step) * 3) both;
+}
+
+/*
+ * New best (PR) badge: travels on an arc. The outer box moves sideways with ease-out, the inner one
+ * drops with ease-in; the two curves bend the path. It lands with a squash, then one shine.
+ */
+@keyframes arc-x {
+  from {
+    transform: translateX(-28px);
+  }
+}
+@keyframes arc-y {
+  from {
+    opacity: 0;
+    transform: translateY(-20px) scale(1.15);
+  }
+}
+@keyframes land-squash {
+  40% {
+    transform: scale(1.1, 0.86);
+  }
+}
+@keyframes shine {
+  50% {
+    opacity: 1;
+  }
+}
+@utility pr-arc-x {
+  display: inline-block;
+  animation: arc-x var(--dur-slow) var(--ease-out) both;
+}
+@utility pr-arc-y {
+  display: inline-block;
+  animation:
+    arc-y var(--dur-slow) var(--ease-in) both,
+    land-squash var(--dur-fast) var(--ease-out) var(--dur-slow);
+  transform-origin: 50% 100%;
+}
+@utility pr-shine {
+  position: relative;
+  overflow: hidden;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.55) 50%, transparent 70%);
+    opacity: 0;
+    animation: shine var(--dur-base) var(--ease-in-out) calc(var(--dur-slow) + var(--dur-fast));
+    pointer-events: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-check path {
+    animation: none !important;
+  }
+  .stage-drop,
+  .stage-3,
+  .stage-4,
+  .pr-arc-x,
+  .pr-arc-y {
+    animation: fade-in var(--dur-base) var(--ease-out) both !important;
+  }
+  .pr-shine::after {
+    animation: none !important;
   }
 }

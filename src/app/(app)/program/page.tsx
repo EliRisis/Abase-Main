@@ -210,7 +210,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
       const done = dayDone(d);
       const dateLabel = d.date === today ? "Today" : d.date === addDays(today, 1) ? "Tomorrow" : fmtShort(d.date);
       return (
-        <details key={d.id} id={`${track}-day-${d.date}`} className="group surface-card" open={d.date === today}>
+        <details key={d.id} id={`${track}-day-${d.date}`} className="group lip-card surface-card" open={d.date === today}>
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4">
             <span className="flex flex-col">
               <span className="text-heading">

@@ -45,7 +45,7 @@ export function SessionFeedback({ progressLogId, initial }: { progressLogId: str
             disabled={pending}
             onClick={() => pick(o.value)}
             className={cn(
-              "flex flex-col items-center gap-2 rounded-control border py-5 transition disabled:opacity-60",
+              "flex flex-col items-center gap-2 rounded-control border py-5 transition-colors disabled:opacity-60",
               value === o.value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-surface-raised",
             )}
           >

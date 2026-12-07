@@ -50,7 +50,7 @@ export function TopBar({
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "border-b-[3px] px-3 py-2 text-button transition",
+                    "border-b-[3px] px-3 py-2 text-button transition-colors",
                     active
                       ? "border-primary text-foreground"
                       : "border-transparent text-muted hover:text-foreground",

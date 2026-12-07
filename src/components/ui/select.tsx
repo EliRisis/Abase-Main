@@ -38,7 +38,7 @@ export const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        "relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-control border border-border bg-surface-raised",
+        "anim-pop relative z-50 max-h-72 min-w-[8rem] origin-(--radix-select-content-transform-origin) overflow-hidden rounded-control border border-border bg-surface-raised",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1",
         className,

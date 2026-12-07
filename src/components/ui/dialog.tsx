@@ -14,17 +14,17 @@ export const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
 >(({ className, children, ...props }, ref) => (
   <DialogPrimitive.Portal>
-    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/70 transition-opacity data-[state=closed]:opacity-0" />
+    <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/70 anim-overlay" />
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 surface-card border-foreground/30 p-6 max-h-[85vh] overflow-y-auto",
+        "fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 anim-dialog surface-card border-foreground/30 p-6 max-h-[85vh] overflow-y-auto",
         className,
       )}
       {...props}
     >
       {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-chip p-1 text-muted transition hover:bg-surface-raised hover:text-foreground">
+      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-chip p-1 text-muted transition-colors hover:bg-surface-raised hover:text-foreground">
         <X size={18} />
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>

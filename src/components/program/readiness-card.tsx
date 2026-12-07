@@ -87,7 +87,7 @@ export function ReadinessCard({
                 onClick={() => setScore(s.value)}
                 aria-pressed={score === s.value}
                 className={cn(
-                  "flex flex-1 flex-col items-center gap-1 rounded-control border py-3 transition",
+                  "flex flex-1 flex-col items-center gap-1 rounded-control border py-3 transition-colors",
                   score === s.value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-surface-raised",
                 )}
               >

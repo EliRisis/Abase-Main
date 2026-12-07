@@ -42,7 +42,7 @@ export function Segmented<T extends string | number>({
               title={o.hint}
               onClick={() => onChange(o.value)}
               className={cn(
-                "min-h-11 rounded-control border px-2 py-2 text-center text-body font-semibold transition",
+                "min-h-11 rounded-control border px-2 py-2 text-center text-body font-semibold transition-colors",
                 on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted hover:bg-surface-raised hover:text-foreground",
               )}
             >

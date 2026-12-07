@@ -122,7 +122,7 @@ export function FieldLogger({
               <p className="text-label-sm">{rest > 0 ? "Rest" : "Go"}</p>
               <p className="text-stat-xl">{rest > 0 ? clock(rest) : "GO"}</p>
             </div>
-            <button type="button" onClick={() => setRest(null)} className="border-2 border-primary-foreground px-4 py-2 text-label">
+            <button type="button" onClick={() => setRest(null)} className="press border-2 border-primary-foreground px-4 py-2 text-label">
               Skip
             </button>
           </div>
@@ -151,7 +151,13 @@ export function FieldLogger({
                   className="text-stat h-12 w-full min-w-0 max-w-32 border-b-2 border-border-strong bg-transparent outline-none placeholder:text-border focus:border-primary"
                 />
                 <span className="text-label text-muted">sec</span>
-                {isPr(s) && <span className="text-label-sm bg-primary px-2 py-1 text-primary-foreground">PR</span>}
+                {isPr(s) && (
+                  <span className="pr-arc-x">
+                    <span className="pr-arc-y">
+                      <span className="pr-shine text-label-sm block bg-primary px-2 py-1 text-primary-foreground">PR</span>
+                    </span>
+                  </span>
+                )}
               </label>
             ) : (
               <span className="flex-1 text-heading text-muted">{spec.label}</span>
@@ -162,11 +168,11 @@ export function FieldLogger({
               aria-pressed={s.completed}
               aria-label={`Mark rep ${s.setNumber} done`}
               className={cn(
-                "flex h-12 w-16 shrink-0 items-center justify-center rounded-control border-2 transition",
+                "press flex h-12 w-16 shrink-0 items-center justify-center rounded-control border-2",
                 s.completed ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted hover:border-foreground hover:text-foreground",
               )}
             >
-              <Check size={22} strokeWidth={3} />
+              <Check size={22} strokeWidth={3} className={s.completed ? "check-draw" : undefined} />
             </button>
           </li>
         ))}

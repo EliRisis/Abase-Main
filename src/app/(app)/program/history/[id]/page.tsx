@@ -82,7 +82,7 @@ export default async function ArchivedProgramPage({ params }: { params: Promise<
               done += doneSet.size;
               planned += sess.length;
               return (
-                <details key={d.id} className="surface-card">
+                <details key={d.id} className="lip-card surface-card">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4">
                     <span className="flex flex-col">
                       <span className="text-heading">

@@ -40,7 +40,7 @@ export default async function ProfilePage() {
 
       <PhasePicker initial={profile.training_phase} />
 
-      <Link href="/program/coach" className="flex items-center gap-3 surface-card p-card-sm text-body transition hover:bg-surface-raised">
+      <Link href="/program/coach" className="flex items-center gap-3 surface-card p-card-sm text-body transition-colors hover:bg-surface-raised">
         <Target size={18} className="text-primary-text" />
         <span>
           <span className="block font-semibold">Coach settings</span>

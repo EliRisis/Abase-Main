@@ -50,7 +50,7 @@ export function WeekStrip({ days, today, selected, editDays }: { days: StripDay[
     const el = scrollRef.current;
     if (!el) return;
     const next = Math.max(0, Math.min(weeks.length - 1, i));
-    el.scrollTo({ left: next * el.clientWidth, behavior: "smooth" });
+    el.scrollTo({ left: next * el.clientWidth, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     setPage(next);
   };
 
@@ -75,7 +75,7 @@ export function WeekStrip({ days, today, selected, editDays }: { days: StripDay[
             aria-label="Previous week"
             onClick={() => goTo(page - 1)}
             disabled={page === 0}
-            className="flex h-6 w-6 items-center justify-center rounded-control border border-border text-foreground disabled:opacity-30"
+            className="press flex h-6 w-6 items-center justify-center rounded-control border border-border text-foreground disabled:opacity-30"
           >
             <ChevronRight size={13} className="rotate-180" />
           </button>
@@ -84,7 +84,7 @@ export function WeekStrip({ days, today, selected, editDays }: { days: StripDay[
             aria-label="Next week"
             onClick={() => goTo(page + 1)}
             disabled={page === weeks.length - 1}
-            className="flex h-6 w-6 items-center justify-center rounded-control border border-border text-foreground disabled:opacity-30"
+            className="press flex h-6 w-6 items-center justify-center rounded-control border border-border text-foreground disabled:opacity-30"
           >
             <ChevronRight size={13} />
           </button>
@@ -99,7 +99,7 @@ export function WeekStrip({ days, today, selected, editDays }: { days: StripDay[
               const isSelected = !isToday && selected === d.date;
               const white = isToday ? "text-white" : undefined;
               const className = cn(
-                "relative flex flex-col items-center gap-1 rounded-control border px-1 pb-2 pt-3",
+                "press relative flex flex-col items-center gap-1 rounded-control border px-1 pb-2 pt-3",
                 isToday ? "border-transparent bg-[#E5484D]" : isSelected ? "border-2 border-foreground bg-surface-raised" : "border-border bg-surface",
               );
               const content = (
