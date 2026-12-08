@@ -1,19 +1,20 @@
 "use client";
 
-import { CalendarRange, Dumbbell, Home, LineChart, LogOut, Shield, User } from "@/components/icons";
+import { CalendarRange, Dumbbell, Home, LineChart } from "@/components/icons";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { signOutAction } from "@/app/(auth)/actions";
+import { useState } from "react";
+import { AccountButton } from "@/components/layout/account-menu-button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { isNavActive } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+
+const loadMenu = () => import("@/components/layout/account-menu");
+const AccountMenu = dynamic(() => loadMenu().then((m) => m.AccountMenu), {
+  // same footprint as the button, for the rare click that lands before the code
+  loading: () => <span className="h-9 w-9 rounded-control bg-surface-raised ring-1 ring-border" />,
+});
 
 const NAV_ITEMS = [
   { href: "/today", label: "Today", icon: Home },
@@ -31,6 +32,8 @@ export function TopBar({
 }) {
   const pathname = usePathname();
   const initial = displayName.trim().charAt(0).toUpperCase() || "A";
+  // The menu code loads on first intent (hover, focus, press) and the menu opens on the click.
+  const [menuOpened, setMenuOpened] = useState(false);
 
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background safe-top">
@@ -65,39 +68,17 @@ export function TopBar({
 
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                type="button"
-                className="hit-44 flex h-9 w-9 items-center justify-center rounded-control bg-surface-raised text-button text-foreground ring-1 ring-border hover:ring-primary"
-                aria-label="Account menu"
-              >
-                {initial}
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem asChild>
-                <Link href="/profile">
-                  <User size={16} /> Profile
-                </Link>
-              </DropdownMenuItem>
-              {isAdmin && (
-                <DropdownMenuItem asChild>
-                  <Link href="/admin">
-                    <Shield size={16} /> Admin
-                  </Link>
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <form action={signOutAction} className="w-full">
-                  <button type="submit" className="flex w-full items-center gap-2">
-                    <LogOut size={16} /> Log out
-                  </button>
-                </form>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {menuOpened ? (
+            <AccountMenu initial={initial} isAdmin={isAdmin} defaultOpen />
+          ) : (
+            <AccountButton
+              initial={initial}
+              onPointerEnter={() => void loadMenu()}
+              onFocus={() => void loadMenu()}
+              onPointerDown={() => void loadMenu()}
+              onClick={() => setMenuOpened(true)}
+            />
+          )}
         </div>
       </div>
     </header>

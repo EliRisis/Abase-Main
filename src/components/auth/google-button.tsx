@@ -1,30 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { NEXT_COOKIE } from "@/lib/safe-next";
-import { createClient } from "@/lib/supabase/client";
 
+/** Hands off to /auth/google, which starts the OAuth flow on the server (no Supabase client in this bundle). */
 export function GoogleButton() {
   const [loading, setLoading] = useState(false);
 
-  async function handleClick() {
+  // Back from Google restores this page from the back/forward cache with the spinner still on.
+  useEffect(() => {
+    const reset = (e: PageTransitionEvent) => e.persisted && setLoading(false);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
+
+  function handleClick() {
     setLoading(true);
-    // Remember where they were headed; /auth/callback reads it after Google sends them back.
     const next = new URLSearchParams(window.location.search).get("next");
-    document.cookie = next
-      ? `${NEXT_COOKIE}=${encodeURIComponent(next)}; path=/; max-age=600; samesite=lax`
-      : `${NEXT_COOKIE}=; path=/; max-age=0`;
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    });
-    if (error) {
-      setLoading(false);
-    }
+    window.location.assign(next ? `/auth/google?next=${encodeURIComponent(next)}` : "/auth/google");
   }
 
   return (

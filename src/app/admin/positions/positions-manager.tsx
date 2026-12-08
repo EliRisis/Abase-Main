@@ -29,7 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { slugify } from "@/lib/validations/content";
+import { slugify } from "@/lib/slug";
 import type { Tables } from "@/lib/database.types";
 
 const emptyState: ActionResult = {};

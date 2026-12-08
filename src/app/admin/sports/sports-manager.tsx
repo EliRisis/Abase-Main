@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { slugify } from "@/lib/validations/content";
+import { slugify } from "@/lib/slug";
 import type { Tables } from "@/lib/database.types";
 
 const emptyState: ActionResult = {};

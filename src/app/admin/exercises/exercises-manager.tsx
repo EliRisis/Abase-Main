@@ -27,7 +27,7 @@ import {
   PRESCRIPTION_MODES,
   PRESCRIPTION_MODE_LABEL,
 } from "@/lib/training";
-import { slugify } from "@/lib/validations/content";
+import { slugify } from "@/lib/slug";
 import type { LimitationBodyArea, MovementPattern, PrescriptionMode, Tables, TrainingAttribute } from "@/lib/database.types";
 
 const emptyState: ActionResult = {};

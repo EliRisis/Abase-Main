@@ -7,7 +7,6 @@ import { DayChips } from "@/components/program/day-chips";
 import { FocusPicker, PositionPicker, type PositionOption } from "@/components/program/program-fields";
 import { SeasonPicker } from "@/components/program/season-picker";
 import { Button } from "@/components/ui/button";
-import { adjustProgramSchema } from "@/lib/validations/program";
 import type { TrainingAttribute, TrainingPhase } from "@/lib/database.types";
 
 const initialState: ActionResult = {};
@@ -50,8 +49,8 @@ export function AdjustProgram({
     trainingDays.join() !== initial.trainingDays.join();
 
   function validate(e: React.FormEvent<HTMLFormElement>) {
-    const parsed = adjustProgramSchema.safeParse({ phase, positionId, secondaryPositionId: secondaryId, trainingDays, emphasis: focus });
-    const msg = !parsed.success ? parsed.error.issues[0]?.message : secondaryId && secondaryId === positionId ? "Your second position has to be different from your main one." : null;
+    // The rest is checked by the action (same zod schema), whose error shows below the form.
+    const msg = secondaryId && secondaryId === positionId ? "Your second position has to be different from your main one." : null;
     setClientError(msg ?? null);
     if (msg) e.preventDefault();
   }

@@ -3,12 +3,17 @@
 import { Calendar, SlidersHorizontal } from "@/components/icons";
 import Link from "next/link";
 import { useCallback, useState } from "react";
-import { AdjustProgram } from "@/components/program/adjust-program";
-import { NewBlockForm, type CurrentBlock } from "@/components/program/new-block";
+import dynamic from "next/dynamic";
+import type { CurrentBlock } from "@/components/program/new-block";
 import type { BuildDefaults, PositionOption } from "@/components/program/program-fields";
 import { Button } from "@/components/ui/button";
 import { defaultTrainingDays } from "@/lib/program/schedule";
 import type { TrainingAttribute, TrainingPhase } from "@/lib/database.types";
+
+// Both forms open on demand (closed on first paint), so their position pickers (Radix Select,
+// popper) load only when the athlete opens one.
+const AdjustProgram = dynamic(() => import("@/components/program/adjust-program").then((m) => m.AdjustProgram));
+export const NewBlockForm = dynamic(() => import("@/components/program/new-block").then((m) => m.NewBlockForm));
 
 /**
  * The two ways to change a running program, kept deliberately separate:

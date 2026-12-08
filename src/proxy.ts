@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { isSessionCookieName } from "@/lib/auth-cookie";
 import { updateSession } from "@/lib/supabase/middleware";
 
 // Sections that need a signed-in athlete. Everything else (the three public pages, auth routes,
@@ -17,7 +18,7 @@ export async function proxy(request: NextRequest) {
   // Cookie presence is only a fast path: the layouts (which run getUser()) do the real check.
   const hasSupabaseCookie = request.cookies
     .getAll()
-    .some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+    .some((c) => isSessionCookieName(c.name));
 
   // The home page is static; a signed-in athlete goes straight to Today.
   if (pathname === "/" && hasSupabaseCookie) {

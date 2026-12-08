@@ -3,8 +3,7 @@ import { CalendarRange, Flag, HeartPulse, Target, TrendingUp } from "@/component
 import Link from "next/link";
 import { AttributeBars } from "@/components/program/attribute-bars";
 import { EditDaysButton } from "@/components/program/edit-days-button";
-import { NewBlockForm } from "@/components/program/new-block";
-import { ProgramControls } from "@/components/program/program-controls";
+import { NewBlockForm, ProgramControls } from "@/components/program/program-controls";
 import { ShowMoreWeeks } from "@/components/session/show-more-weeks";
 import { TrackTabs } from "@/components/session/track-tabs";
 import { SessionExercises, type ExerciseLine } from "@/components/session/session-exercises";

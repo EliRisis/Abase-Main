@@ -150,13 +150,7 @@ export const planSchema = z.object({
 });
 export type PlanInput = z.infer<typeof planSchema>;
 
-export function slugify(input: string): string {
-  return input
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
+export { slugify } from "../slug";
 
 const need = z.coerce.number().int("Whole numbers only").min(0, "Needs are 0-10").max(10, "Needs are 0-10");
 export const needsProfileSchema = z.object({

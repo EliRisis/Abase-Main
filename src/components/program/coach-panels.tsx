@@ -16,8 +16,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { calendarEventSchema, limitationSchema, targetDateSchema } from "@/lib/validations/program";
+import { NativeSelect } from "@/components/ui/native-select";
 import { BODY_AREAS, BODY_AREA_LABEL, EVENT_TYPES, EVENT_TYPE_LABEL, SIDES, SIDE_LABEL } from "@/lib/training";
 import type { CalendarEventType, LimitationBodyArea, LimitationSide } from "@/lib/database.types";
 
@@ -60,12 +59,11 @@ function Panel({ icon, title, blurb, children }: { icon: React.ReactNode; title:
 export function TargetDatePanel({ target }: { target: { date: string; event: string | null } | null }) {
   const [date, setDate] = useState(target?.date ?? "");
   const [event, setEvent] = useState(target?.event ?? "");
-  const { pending, error, setError, run } = useCoachAction();
+  const { pending, error, run } = useCoachAction();
 
+  // Validated by the action (same zod schema), whose message shows inline and as a toast.
   function save() {
-    const parsed = targetDateSchema(localToday()).safeParse({ date, event: event || null });
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "Invalid date");
-    run(() => setTargetDateAction({ date: parsed.data.date, event: parsed.data.event ?? null }), "Target date saved");
+    run(() => setTargetDateAction({ date, event: event.trim() || null }), "Target date saved");
   }
 
   return (
@@ -122,12 +120,10 @@ export function LimitationsPanel({ items }: { items: { id: string; area: Limitat
   const [area, setArea] = useState<LimitationBodyArea>("knee");
   const [side, setSide] = useState<LimitationSide>("both");
   const [note, setNote] = useState("");
-  const { pending, error, setError, run } = useCoachAction();
+  const { pending, error, run } = useCoachAction();
 
   function add() {
-    const parsed = limitationSchema.safeParse({ area, side, note: note || null });
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "Invalid input");
-    run(() => addLimitationAction(parsed.data), "Flag added", () => setNote(""));
+    run(() => addLimitationAction({ area, side, note: note.trim() || null }), "Flag added", () => setNote(""));
   }
 
   return (
@@ -165,34 +161,24 @@ export function LimitationsPanel({ items }: { items: { id: string; area: Limitat
       )}
       <div className="grid gap-3 sm:grid-cols-3">
         <div>
-          <Label>Area</Label>
-          <Select value={area} onValueChange={(v) => setArea(v as LimitationBodyArea)}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {BODY_AREAS.map((a) => (
-                <SelectItem key={a} value={a}>
-                  {BODY_AREA_LABEL[a]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label htmlFor="lim-area">Area</Label>
+          <NativeSelect id="lim-area" value={area} onChange={(e) => setArea(e.target.value as LimitationBodyArea)}>
+            {BODY_AREAS.map((v) => (
+              <option key={v} value={v}>
+                {BODY_AREA_LABEL[v]}
+              </option>
+            ))}
+          </NativeSelect>
         </div>
         <div>
-          <Label>Side</Label>
-          <Select value={side} onValueChange={(v) => setSide(v as LimitationSide)}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {SIDES.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {SIDE_LABEL[s]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label htmlFor="lim-side">Side</Label>
+          <NativeSelect id="lim-side" value={side} onChange={(e) => setSide(e.target.value as LimitationSide)}>
+            {SIDES.map((v) => (
+              <option key={v} value={v}>
+                {SIDE_LABEL[v]}
+              </option>
+            ))}
+          </NativeSelect>
         </div>
         <div>
           <Label htmlFor="lim-note">Note (optional)</Label>
@@ -218,14 +204,12 @@ export function CalendarPanel({ events }: { events: { id: string; date: string; 
   const [type, setType] = useState<CalendarEventType>("game");
   const [note, setNote] = useState("");
   const [repeat, setRepeat] = useState("1");
-  const { pending, error, setError, run } = useCoachAction();
+  const { pending, error, run } = useCoachAction();
 
   function add() {
-    const parsed = calendarEventSchema(localToday()).safeParse({ date, type, note: note || null });
-    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? "Invalid input");
     const weeks = Math.min(16, Math.max(1, Math.trunc(Number(repeat) || 1)));
     run(
-      () => addEventAction({ ...parsed.data, repeatWeeks: weeks }),
+      () => addEventAction({ date, type, note: note.trim() || null, repeatWeeks: weeks }),
       weeks > 1 ? `${weeks} ${EVENT_TYPE_LABEL[type].toLowerCase()}s added` : `${EVENT_TYPE_LABEL[type]} added`,
       () => {
         setDate("");
@@ -272,19 +256,14 @@ export function CalendarPanel({ events }: { events: { id: string; date: string; 
           <Input id="ev-date" type="date" value={date} min={localToday()} onChange={(e) => setDate(e.target.value)} />
         </div>
         <div>
-          <Label>Type</Label>
-          <Select value={type} onValueChange={(v) => setType(v as CalendarEventType)}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {EVENT_TYPES.map((t) => (
-                <SelectItem key={t} value={t}>
-                  {EVENT_TYPE_LABEL[t]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Label htmlFor="ev-type">Type</Label>
+          <NativeSelect id="ev-type" value={type} onChange={(e) => setType(e.target.value as CalendarEventType)}>
+            {EVENT_TYPES.map((v) => (
+              <option key={v} value={v}>
+                {EVENT_TYPE_LABEL[v]}
+              </option>
+            ))}
+          </NativeSelect>
         </div>
         <div>
           <Label htmlFor="ev-repeat">Repeat weekly for</Label>

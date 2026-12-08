@@ -1,28 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/client";
+import { isSessionCookieName } from "@/lib/auth-cookie";
+
+/** Same signal the proxy uses: a Supabase auth cookie. Reading it needs no Supabase client in the bundle. */
+const hasAuthCookie = () => document.cookie.split("; ").some((c) => isSessionCookieName(c.split("=")[0]));
+const noSubscribe = () => () => {};
 
 /**
  * The 404's way out depends on sign-in: Today and Program for athletes, Sign up and Home for visitors.
- * Checked in the browser (a local session read, no network) so the 404 and every static page stay static.
+ * Checked in the browser so the 404 and every static page stay static. Reading the cookie keeps the
+ * ~70 kB Supabase client out of the 404 (and out of every route's client manifest).
  */
 export function NotFoundLinks() {
-  const [signedIn, setSignedIn] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    let live = true;
-    void createClient()
-      .auth.getSession()
-      .then(({ data }) => {
-        if (live) setSignedIn(!!data.session);
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
+  // null on the server and during hydration, then the cookie's answer
+  const signedIn = useSyncExternalStore(noSubscribe, hasAuthCookie, () => null);
 
   const [primary, secondary] = signedIn
     ? [

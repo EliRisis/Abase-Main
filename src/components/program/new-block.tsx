@@ -11,7 +11,6 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Segmented } from "@/components/ui/segmented";
 import { defaultTrainingDays } from "@/lib/program/schedule";
 import { EQUIPMENT, EQUIPMENT_HINT, EQUIPMENT_LABEL, LEVELS, LEVEL_LABEL, PHASE_LABEL, SESSION_MINUTE_OPTIONS } from "@/lib/training";
-import { generateProgramSchema } from "@/lib/validations/program";
 import type { EquipmentAccess, ExperienceLevel, TrainingAttribute, TrainingPhase } from "@/lib/database.types";
 
 const initialState: ActionResult = {};
@@ -59,8 +58,7 @@ export function NewBlockForm({
   const [clientError, setClientError] = useState<string | null>(null);
 
   function check(): string | null {
-    const parsed = generateProgramSchema.safeParse({ phase, emphasis: focus, positionId, secondaryPositionId: secondaryId, level, equipmentAccess: equipment, trainingDays, sessionMinutes: minutes });
-    if (!parsed.success) return parsed.error.issues[0]?.message ?? "Check your answers.";
+    // The rest is checked by the action (same zod schema), whose error shows below the form.
     if (secondaryId && secondaryId === positionId) return "Your second position has to be different from your main one.";
     return null;
   }

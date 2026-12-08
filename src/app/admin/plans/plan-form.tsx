@@ -17,7 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { slugify } from "@/lib/validations/content";
+import { slugify } from "@/lib/slug";
 import { CATEGORIES, CATEGORY_LABEL, INTENSITIES, INTENSITY_LABEL, PHASES, PHASE_LABEL } from "@/lib/training";
 import type { ModuleCategory, TrainingPhase, Tables } from "@/lib/database.types";
 
