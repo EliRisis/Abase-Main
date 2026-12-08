@@ -216,7 +216,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
                 Day {dayIndexOf(d)} · {sessionTitle(d.title)}
               </span>
               <span className="mt-1 text-caption text-muted">
-                {dateLabel} · {INTENSITY_LABEL[d.intensity]} intensity
+                {dateLabel} · {INTENSITY_LABEL[d.intensity]}
                 {d.est_minutes ? ` · ~${d.est_minutes} min` : ""}
                 {done ? " · done" : ""}
               </span>

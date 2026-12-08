@@ -11,6 +11,7 @@ import { assignModuleSessions, groupSessions, SESSION_LABEL, SESSION_SHORT, sess
 import { createClient } from "@/lib/supabase/server";
 import { sessionTitle } from "@/lib/program/schedule";
 import type { TrainingSetting } from "@/lib/database.types";
+import { cn } from "@/lib/utils";
 
 /** "Lower-Body Strength": the session's own name, for the tab title. */
 async function sessionName(progressLogId: string): Promise<string | null> {
@@ -71,9 +72,12 @@ export default async function SessionDonePage({ params }: { params: Promise<{ pr
   }
 
   const title = (log.day as unknown as { title: string | null } | null)?.title ?? (log.workout as unknown as { name: string } | null)?.name ?? "Session";
+  // The middle stat only when there is one: a bodyweight-only session has no volume to show.
+  const extra: [string, string] | null =
+    session === "field" && times.length ? [String(Math.min(...times)), "best sec"] : session === "weight_room" && volume > 0 ? [volume.toLocaleString(), "volume"] : null;
   const stats: [string, string][] = [
     [String(done.length), done.length === 1 ? "set" : "sets"],
-    session === "field" && times.length ? [String(Math.min(...times)), "best sec"] : session === "weight_room" && volume > 0 ? [volume.toLocaleString(), "volume"] : [String(minutes), "min"],
+    ...(extra ? [extra] : []),
     [String(minutes), "min"],
   ];
 
@@ -92,7 +96,7 @@ export default async function SessionDonePage({ params }: { params: Promise<{ pr
         </div>
       </div>
 
-      <div className="stage-3 grid grid-cols-3 gap-2">
+      <div className={cn("stage-3 grid gap-2", stats.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
         {stats.map(([n, u], i) => (
           <div key={i} className={i === 0 ? "bg-primary p-3 text-primary-foreground" : "surface-card p-3"}>
             <div className="text-stat">
