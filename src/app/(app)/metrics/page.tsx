@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, Minus, TrendingUp } from "@/components/icons";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { LogMetricDialog } from "@/components/metrics/log-metric-dialog";
 import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 import { detectPlateaus } from "@/lib/program/plateau";
@@ -62,6 +63,7 @@ export default async function MetricsPage() {
   return (
     <div className="flex flex-col gap-page">
       <div>
+        <Breadcrumbs items={[{ label: "Progress", href: "/progress" }, { label: "Metrics" }]} className="mb-2" />
         <h1 className="text-title">Metrics</h1>
         <p className="mt-1 text-body text-muted">
           Test yourself whenever you like. Results live here, separate from your workout logs.

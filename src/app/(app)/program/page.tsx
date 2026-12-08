@@ -389,7 +389,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
         <h2 className="text-heading">What this week trains</h2>
         <AttributeBars values={weekProfile} highlight={emphasisAttrs} />
         <details className="text-caption text-muted">
-          <summary className="cursor-pointer text-label text-foreground">How your week was built</summary>
+          <summary className="hit-44 cursor-pointer text-label text-foreground">How your week was built</summary>
           <p className="mt-2">
             Your needs profile starts from what a {positionName.toLowerCase()} needs, shifts for {PHASE_LABEL[program.phase].toLowerCase()}, and adds extra focus to the areas you picked. Every area stays in the plan.
           </p>
@@ -427,15 +427,15 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
         </details>
       </section>
 
-      <div className="flex flex-col gap-2 text-center">
-        <Link href="/program/coach" className="text-label text-primary-text">
+      <div className="flex flex-col text-center">
+        <Link href="/program/coach" className="flex min-h-11 items-center justify-center text-label text-primary-text">
           Coach settings: target date, go-easy flags, games &amp; practices →
         </Link>
-        <Link href="/plans" className="text-label text-primary-text">
+        <Link href="/plans" className="flex min-h-11 items-center justify-center text-label text-primary-text">
           Browse modules for an extra session →
         </Link>
         {modulePlan && (
-          <Link href="/dashboard?view=module" className="text-label text-muted">
+          <Link href="/dashboard?view=module" className="flex min-h-11 items-center justify-center text-label text-muted">
             Your extra module: {modulePlan.name}
           </Link>
         )}

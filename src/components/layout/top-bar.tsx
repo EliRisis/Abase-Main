@@ -39,7 +39,7 @@ export function TopBar({
     <header className="sticky top-0 z-40 border-b border-border bg-background safe-top">
       <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
         <div className="flex items-center gap-8">
-          <Link href="/today" className="flex items-center gap-2 text-title leading-none tracking-wide" aria-label="Abase home">
+          <Link href="/today" className="hit-44 flex items-center gap-2 text-title leading-none tracking-wide" aria-label="Abase home">
             <span className="flex h-7 w-7 items-center justify-center rounded-chip bg-primary text-primary-foreground">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3l9 15H3z" /><rect x="6" y="20" width="12" height="2.5" /></svg>
             </span>
@@ -53,7 +53,7 @@ export function TopBar({
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "border-b-[3px] px-3 py-2 text-button transition-colors",
+                    "hit-44 border-b-[3px] px-3 py-2 text-button transition-colors",
                     active
                       ? "border-primary text-foreground"
                       : "border-transparent text-muted hover:text-foreground",

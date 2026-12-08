@@ -5,7 +5,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="flex flex-1 flex-col bg-background">
       <header className="flex items-center justify-between px-5 py-5 safe-top">
-        <Link href="/" className="text-title tracking-wide">
+        <Link href="/" className="hit-44 inline-flex items-center text-title tracking-wide">
           Abase
         </Link>
         <ThemeToggle />

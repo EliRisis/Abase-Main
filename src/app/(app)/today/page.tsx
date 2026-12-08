@@ -250,7 +250,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
       <TrackTabs defaultTrack={defaultTrack} field={panel("field")} gym={panel("weight_room")} />
 
-      <Link href="/program" className="text-center text-label text-primary-text">
+      <Link href="/program" className="flex min-h-11 items-center justify-center text-center text-label text-primary-text">
         See the whole block on the Program tab →
       </Link>
     </div>

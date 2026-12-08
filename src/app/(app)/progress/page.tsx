@@ -53,7 +53,7 @@ export default async function ProgressPage() {
         </div>
         <Link
           href="/metrics"
-          className="text-label inline-flex shrink-0 items-center gap-1 rounded-control border-2 border-foreground/70 px-4 py-3 text-foreground transition-colors hover:bg-foreground hover:text-background"
+          className="text-label inline-flex min-h-11 shrink-0 items-center gap-1 rounded-control border-2 border-foreground/70 px-4 text-foreground transition-colors hover:bg-foreground hover:text-background"
         >
           <LineChart size={14} /> Metrics
         </Link>

@@ -11,7 +11,7 @@ export function ShowMoreWeeks({ initial, more }: { initial: React.ReactNode; mor
       {expanded ? (
         more
       ) : (
-        <button type="button" onClick={() => setExpanded(true)} className="text-label py-1 text-left text-muted hover:text-foreground">
+        <button type="button" onClick={() => setExpanded(true)} className="hit-44 text-label py-1 text-left text-muted hover:text-foreground">
           Show full block
         </button>
       )}

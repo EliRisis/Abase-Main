@@ -50,8 +50,8 @@ export function SeasonPicker({ value, onChange, disabled }: { value: TrainingPha
           disabled={disabled}
           onClick={() => onChange(phaseFromChoice(choice, !refined))}
           className={cn(
-            "mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-chip border transition-colors",
-            refined ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background",
+            "hit-44 mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-chip border transition-colors",
+            refined ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-background",
           )}
         >
           {refined && <Check size={13} strokeWidth={3} />}
