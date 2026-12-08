@@ -1,3 +1,4 @@
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { notFound } from "next/navigation";
 import { ExercisesEditor } from "./exercises-editor";
 import { updateWorkoutAction } from "../actions";
@@ -46,6 +47,7 @@ export default async function EditWorkoutPage({
   return (
     <div className="flex flex-col gap-8">
       <div>
+        <Breadcrumbs items={[{ label: "Admin", href: "/admin" }, { label: "Workouts", href: "/admin/workouts" }, { label: workout.name }]} className="mb-2" />
         <h1 className="text-title">{workout.name}</h1>
         <p className="mt-1 text-body text-muted">Edit details and build the exercise list.</p>
         {sessions.length > 0 && (

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { logInSchema, signUpSchema } from "@/lib/validations/auth";
+import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
 
 export interface AuthActionResult {
@@ -69,7 +70,8 @@ export async function logInAction(
     return { error: "Incorrect email or password" };
   }
 
-  redirect("/dashboard");
+  // back to the page that sent them to login (the proxy adds ?next=), never off-site
+  redirect(safeNext(formData.get("next")?.toString()));
 }
 
 export async function signOutAction() {

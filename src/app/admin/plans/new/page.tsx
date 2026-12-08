@@ -1,3 +1,4 @@
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { createPlanAction } from "../actions";
 import { PlanForm } from "../plan-form";
 import { requireAdminProfile } from "@/lib/auth/require-profile";
@@ -13,6 +14,7 @@ export default async function NewPlanPage() {
 
   return (
     <div className="flex max-w-xl flex-col gap-section">
+      <Breadcrumbs items={[{ label: "Admin", href: "/admin" }, { label: "Plans", href: "/admin/plans" }, { label: "New plan" }]} />
       <h1 className="text-title">New plan</h1>
       <p className="-mt-2 text-body text-muted">
         You&apos;ll build the weekly schedule on the next step, after saving

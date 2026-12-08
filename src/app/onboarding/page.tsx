@@ -16,7 +16,7 @@ export default async function OnboardingPage() {
     supabase.from("positions").select("*").order("name"),
   ]);
 
-  if (profile?.onboarded) redirect("/dashboard");
+  if (profile?.onboarded) redirect("/today");
 
   return (
     <div className="flex flex-1 flex-col bg-background px-5 py-8 safe-top safe-bottom">

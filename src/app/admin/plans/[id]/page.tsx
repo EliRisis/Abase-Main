@@ -1,3 +1,4 @@
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { notFound } from "next/navigation";
 import { ScheduleEditor } from "./schedule-editor";
 import { updatePlanAction } from "../actions";
@@ -32,6 +33,7 @@ export default async function EditPlanPage({
   return (
     <div className="flex flex-col gap-8">
       <div>
+        <Breadcrumbs items={[{ label: "Admin", href: "/admin" }, { label: "Plans", href: "/admin/plans" }, { label: plan.name }]} className="mb-2" />
         <h1 className="text-title">{plan.name}</h1>
         <p className="mt-1 text-body text-muted">Edit details and build the weekly schedule.</p>
       </div>

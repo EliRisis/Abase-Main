@@ -1,20 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 
-const PUBLIC_PATHS = ["/", "/login", "/signup", "/auth/callback", "/auth/error"];
+// Sections that need a signed-in athlete. Everything else (the three public pages, auth routes,
+// static files, and URLs that don't exist) passes through, so a made-up URL shows the real 404
+// instead of a login form.
+const PRIVATE_PREFIXES = ["/dashboard", "/today", "/program", "/plans", "/progress", "/metrics", "/profile", "/log", "/onboarding", "/admin"];
 
-function isPublicPath(pathname: string) {
-  if (PUBLIC_PATHS.includes(pathname)) return true;
-  if (pathname.startsWith("/_next") || pathname.startsWith("/api")) return true;
-  if (/\.[a-zA-Z0-9]+$/.test(pathname)) return true; // static files (icons, manifest, sw.js...)
-  return false;
+function isPrivatePath(pathname: string) {
+  return PRIVATE_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
 export async function proxy(request: NextRequest) {
   const response = await updateSession(request);
   const { pathname } = request.nextUrl;
 
-  if (isPublicPath(pathname)) {
+  if (!isPrivatePath(pathname)) {
     return response;
   }
 
@@ -31,7 +31,8 @@ export async function proxy(request: NextRequest) {
   if (!hasSupabaseCookie) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
-    url.searchParams.set("next", pathname);
+    url.search = "";
+    url.searchParams.set("next", pathname + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
 

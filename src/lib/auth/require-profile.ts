@@ -29,6 +29,6 @@ export async function requireOnboardedProfile() {
 
 export async function requireAdminProfile() {
   const result = await requireOnboardedProfile();
-  if (result.profile.role !== "admin") redirect("/dashboard");
+  if (result.profile.role !== "admin") redirect("/today");
   return result;
 }

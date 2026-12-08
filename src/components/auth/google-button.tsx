@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { NEXT_COOKIE } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/client";
 
 export function GoogleButton() {
@@ -9,6 +10,11 @@ export function GoogleButton() {
 
   async function handleClick() {
     setLoading(true);
+    // Remember where they were headed; /auth/callback reads it after Google sends them back.
+    const next = new URLSearchParams(window.location.search).get("next");
+    document.cookie = next
+      ? `${NEXT_COOKIE}=${encodeURIComponent(next)}; path=/; max-age=600; samesite=lax`
+      : `${NEXT_COOKIE}=; path=/; max-age=0`;
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",

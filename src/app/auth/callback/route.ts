@@ -1,4 +1,6 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { NEXT_COOKIE, safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
 
 // Handles both the Google OAuth redirect and Supabase's PKCE email
@@ -6,7 +8,10 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/dashboard";
+  // `next` arrives in the URL (email links) or in a short-lived cookie (Google sign-in). Same-site paths only.
+  const jar = await cookies();
+  const next = safeNext(searchParams.get("next") ?? jar.get(NEXT_COOKIE)?.value);
+  jar.delete(NEXT_COOKIE);
 
   if (code) {
     const supabase = await createClient();

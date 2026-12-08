@@ -4,6 +4,7 @@ import { SessionIcon } from "@/components/session/session-ui";
 import { assignModuleSessions, groupSessions, SESSION_SHORT, type Session } from "@/lib/program/sessions";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { enrollInPlanAction } from "./actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -120,6 +121,7 @@ export default async function PlanDetailPage({
 
   return (
     <div className="flex flex-col gap-page pb-10">
+      <Breadcrumbs items={[{ label: "Modules", href: "/plans" }, { label: plan.name }]} className="-mb-3" />
       <div className="lane-stripes flex h-40 items-end justify-between gap-3 rounded-card border border-border p-card">
         <span className="text-display text-foreground/90">{plan.sport?.name ?? "Training"}</span>
         <span className="flex items-center gap-2">
@@ -168,7 +170,7 @@ export default async function PlanDetailPage({
 
       {enrolledInThisPlan ? (
         <Button asChild size="lg" className="w-full sm:w-auto">
-          <Link href="/dashboard">Go to today&apos;s workout</Link>
+          <Link href="/dashboard?view=module">Go to today&apos;s workout</Link>
         </Button>
       ) : (
         <EnrollButton

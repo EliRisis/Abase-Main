@@ -1,5 +1,4 @@
-import { ArrowLeft } from "@/components/icons";
-import Link from "next/link";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { CalendarPanel, LimitationsPanel, TargetDatePanel } from "@/components/program/coach-panels";
 import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 import { loadAthlete } from "@/lib/program/data";
@@ -18,9 +17,7 @@ export default async function CoachPage() {
   return (
     <div className="flex flex-col gap-page">
       <div>
-        <Link href="/program" className="mb-2 inline-flex items-center gap-1 text-caption font-medium text-muted hover:text-foreground">
-          <ArrowLeft size={13} /> Back to program
-        </Link>
+        <Breadcrumbs items={[{ label: "Program", href: "/program" }, { label: "Coach" }]} className="mb-2" />
         <h1 className="text-title">Coach settings</h1>
         <p className="mt-1 text-body text-muted">
           Tell your program what&apos;s coming up. Changes re-plan your remaining sessions; anything you&apos;ve already done stays as logged.

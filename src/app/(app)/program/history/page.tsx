@@ -1,5 +1,6 @@
 import { PositionIcon } from "@/components/icons/app-icon";
-import { ArrowLeft, ChevronRight } from "@/components/icons";
+import { ChevronRight } from "@/components/icons";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import Link from "next/link";
 import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 import { PHASE_LABEL } from "@/lib/training";
@@ -34,9 +35,7 @@ export default async function ProgramHistoryPage() {
   return (
     <div className="flex flex-col gap-page">
       <div>
-        <Link href="/program" className="text-label inline-flex items-center gap-1 text-muted hover:text-foreground">
-          <ArrowLeft size={14} /> Your program
-        </Link>
+        <Breadcrumbs items={[{ label: "Program", href: "/program" }, { label: "History" }]} />
         <h1 className="text-display mt-3">History</h1>
         <p className="mt-2 text-body text-muted">Training blocks you have moved on from. They are archived, not deleted, with every session you logged.</p>
       </div>

@@ -3,6 +3,7 @@
 import { CalendarRange, Dumbbell, Home, LineChart, User } from "@/components/icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { isNavActive } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
@@ -15,7 +16,7 @@ const ITEMS = [
 
 export function BottomNav() {
   const pathname = usePathname();
-  const activeIndex = ITEMS.findIndex((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
+  const activeIndex = ITEMS.findIndex((item) => isNavActive(pathname, item.href));
 
   return (
     <nav className="sticky bottom-0 z-40 border-t border-border bg-background safe-bottom sm:hidden">

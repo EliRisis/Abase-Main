@@ -1,6 +1,6 @@
 import { PositionIcon } from "@/components/icons/app-icon";
-import { ArrowLeft, CheckCircle2 } from "@/components/icons";
-import Link from "next/link";
+import { CheckCircle2 } from "@/components/icons";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { notFound } from "next/navigation";
 import { SessionExercises, type ExerciseLine } from "@/components/session/session-exercises";
 import { SessionIcon } from "@/components/session/session-ui";
@@ -53,9 +53,13 @@ export default async function ArchivedProgramPage({ params }: { params: Promise<
   return (
     <div className="flex flex-col gap-page">
       <div>
-        <Link href="/program/history" className="text-label inline-flex items-center gap-1 text-muted hover:text-foreground">
-          <ArrowLeft size={14} /> History
-        </Link>
+        <Breadcrumbs
+          items={[
+            { label: "Program", href: "/program" },
+            { label: "History", href: "/program/history" },
+            { label: `${program.position_id ? (posName.get(program.position_id) ?? "Program") : "Program"} · ${PHASE_LABEL[program.phase]}` },
+          ]}
+        />
         <p className="text-label mt-3 text-primary-text">Archived · {fmt(program.archived_at ?? program.created_at)}</p>
         <div className="mt-2 flex items-center gap-3">
           <PositionIcon slug={program.position_id ? posSlug.get(program.position_id) : null} name={program.position_id ? posName.get(program.position_id) : ""} size={48} className="rounded-card" />

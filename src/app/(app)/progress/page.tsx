@@ -69,7 +69,11 @@ export default async function ProgressPage() {
         <h2 className="text-label mb-3 text-muted">History</h2>
         {!completedLogs || completedLogs.length === 0 ? (
           <div className="rounded-card border border-dashed border-border p-10 text-center text-body text-muted">
-            No completed workouts yet. Finish one from Today and it shows up here.
+            No completed workouts yet. Finish one from{" "}
+            <Link href="/today" className="font-semibold text-primary-text">
+              Today
+            </Link>{" "}
+            and it shows up here.
           </div>
         ) : (
           <div className="flex flex-col divide-y divide-border surface-card">

@@ -11,7 +11,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <header className="sticky top-0 z-40 border-b border-border bg-background safe-top">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
           <div className="flex items-center gap-3">
-            <Link href="/dashboard" className="text-title tracking-wide">
+            <Link href="/today" className="text-title tracking-wide">
               Abase
             </Link>
             <span className="rounded-chip bg-primary px-2 py-1 text-label text-primary-foreground">
@@ -21,7 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <div className="flex items-center gap-2">
             <ThemeToggle />
             <Link
-              href="/dashboard"
+              href="/today"
               className="px-3 py-2 text-label text-muted hover:text-foreground"
             >
               Exit admin

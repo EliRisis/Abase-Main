@@ -1,5 +1,6 @@
 import { Clock, X } from "@/components/icons";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { notFound, redirect } from "next/navigation";
 import { SessionIcon } from "@/components/session/session-ui";
 import { CompleteAllButton } from "@/components/workout/complete-all-button";
@@ -159,6 +160,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
 
   return (
     <div className="flex flex-col gap-page pb-28">
+      <Breadcrumbs items={[{ label: "Today", href: isProgramSession ? "/today" : "/dashboard?view=module" }, { label: title }]} className="-mb-3" />
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-control bg-primary text-primary-foreground">
@@ -178,7 +180,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
             </span>
           </div>
         </div>
-        <Link href={isProgramSession ? "/today" : "/dashboard"} className="hit-44 rounded-control p-2 text-muted transition-colors hover:text-foreground" aria-label="Cancel and go back">
+        <Link href={isProgramSession ? "/today" : "/dashboard?view=module"} className="hit-44 rounded-control p-2 text-muted transition-colors hover:text-foreground" aria-label="Cancel and go back">
           <X size={22} />
         </Link>
       </div>

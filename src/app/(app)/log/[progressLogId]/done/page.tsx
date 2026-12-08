@@ -111,8 +111,11 @@ export default async function SessionDonePage({ params }: { params: Promise<{ pr
       </section>
 
       <Button asChild size="lg" variant={next ? "outline" : "primary"}>
-        <Link href={log.program_day_id ? "/today" : "/dashboard"}>{next ? "Not now" : "Done"}</Link>
+        <Link href={log.program_day_id ? "/today" : "/dashboard?view=module"}>{next ? "Not now" : "Done"}</Link>
       </Button>
+      <Link href="/progress" className="hit-44 self-center text-label text-primary-text">
+        See your progress
+      </Link>
     </div>
   );
 }

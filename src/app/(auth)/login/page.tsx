@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useActionState } from "react";
 import { logInAction, type AuthActionResult } from "../actions";
 import { GoogleButton } from "@/components/auth/google-button";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 const initialState: AuthActionResult = {};
+
+/** Passes `?next=` through the form so login returns to the page that asked for it. */
+function NextField() {
+  const next = useSearchParams().get("next");
+  return next ? <input type="hidden" name="next" value={next} /> : null;
+}
 
 export default function LoginPage() {
   const [state, formAction, isPending] = useActionState(logInAction, initialState);
@@ -29,6 +36,9 @@ export default function LoginPage() {
       </div>
 
       <form action={formAction} className="flex flex-col gap-section">
+        <Suspense fallback={null}>
+          <NextField />
+        </Suspense>
         <div>
           <Label htmlFor="email">Email</Label>
           <Input

@@ -12,6 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { isNavActive } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -43,8 +44,7 @@ export function TopBar({
           </Link>
           <nav className="hidden items-center gap-1 sm:flex">
             {NAV_ITEMS.map((item) => {
-              const active =
-                pathname === item.href || pathname.startsWith(`${item.href}/`);
+              const active = isNavActive(pathname, item.href);
               return (
                 <Link
                   key={item.href}
