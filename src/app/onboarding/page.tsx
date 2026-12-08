@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { OnboardingForm } from "./onboarding-form";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createPublicClient } from "@/lib/supabase/server";
 import { NO_INDEX } from "@/lib/site";
 
 export const metadata = { title: "Set up your program", robots: NO_INDEX };
@@ -13,10 +13,12 @@ export default async function OnboardingPage() {
 
   if (!user) redirect("/login");
 
+  // Sports and positions are public: read them without the session, whose token is only a moment old right after signup.
+  const pub = createPublicClient();
   const [{ data: profile }, { data: sports }, { data: positions }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single(),
-    supabase.from("sports").select("*").order("name"),
-    supabase.from("positions").select("*").order("name"),
+    pub.from("sports").select("*").order("name"),
+    pub.from("positions").select("*").order("name"),
   ]);
 
   if (profile?.onboarded) redirect("/today");

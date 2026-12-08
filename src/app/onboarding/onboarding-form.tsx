@@ -121,6 +121,14 @@ export function OnboardingForm({
             <p className="mb-4 text-body text-muted">
               We&apos;ll build your program for it.
             </p>
+            {sports.length === 0 && (
+              <div className="flex flex-col items-start gap-3 rounded-card border border-border bg-surface p-card">
+                <p className="text-body">We couldn&apos;t load the sports list.</p>
+                <Button type="button" variant="outline" onClick={() => window.location.reload()}>
+                  Try again
+                </Button>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-3">
               {sports.map((sport) => (
                 <button

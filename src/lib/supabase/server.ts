@@ -32,3 +32,16 @@ export async function createClient() {
     },
   );
 }
+
+/**
+ * Supabase client with no session, for public reference data (sports, positions).
+ * Sends the anon key only, so a token minted a moment ago can't be rejected as
+ * "issued in the future" (PGRST303) by an API clock that runs slightly behind.
+ */
+export function createPublicClient() {
+  return createServerClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { cookies: { getAll: () => [], setAll: () => {} } },
+  );
+}
