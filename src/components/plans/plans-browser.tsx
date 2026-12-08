@@ -31,13 +31,16 @@ export function PlansBrowser({
   plans,
   sports,
   positions,
+  initialSportId,
 }: {
   plans: PlanWithRelations[];
   sports: Tables<"sports">[];
   positions: Tables<"positions">[];
+  /** The athlete's own sport, so the list opens on modules they can use. */
+  initialSportId?: string | null;
 }) {
   const [search, setSearch] = useState("");
-  const [sportId, setSportId] = useState<string>(ALL);
+  const [sportId, setSportId] = useState<string>(initialSportId && sports.some((s) => s.id === initialSportId) ? initialSportId : ALL);
   const [positionId, setPositionId] = useState<string>(ALL);
   const [level, setLevel] = useState<string>(ALL);
 
@@ -70,7 +73,8 @@ export function PlansBrowser({
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search plans..."
+            placeholder="Search modules..."
+            aria-label="Search modules"
             className="pl-10"
           />
         </div>
@@ -129,7 +133,7 @@ export function PlansBrowser({
 
       {filtered.length === 0 ? (
         <div className="rounded-card border border-dashed border-border p-10 text-center text-body text-muted">
-          No plans match those filters yet.
+          No modules match those filters yet.
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-section sm:grid-cols-2 lg:grid-cols-3">

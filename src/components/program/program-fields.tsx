@@ -124,7 +124,16 @@ export function PositionPicker({
 }
 
 /** Up to two areas that get extra time. Every area stays in the program either way. */
-export function FocusPicker({ focus, setFocus }: { focus: TrainingAttribute[]; setFocus: (f: TrainingAttribute[]) => void }) {
+export function FocusPicker({
+  focus,
+  setFocus,
+  noInputs,
+}: {
+  focus: TrainingAttribute[];
+  setFocus: (f: TrainingAttribute[]) => void;
+  /** The form emits the `emphasis` inputs itself (onboarding, where this step unmounts before submit). */
+  noInputs?: boolean;
+}) {
   const atLimit = focus.length >= MAX_FOCUS;
   const toggle = (a: TrainingAttribute) => setFocus(focus.includes(a) ? focus.filter((x) => x !== a) : atLimit ? focus : [...focus, a]);
   return (
@@ -156,9 +165,10 @@ export function FocusPicker({ focus, setFocus }: { focus: TrainingAttribute[]; s
           );
         })}
       </div>
-      {focus.map((a) => (
-        <input key={a} type="hidden" name="emphasis" value={a} />
-      ))}
+      {!noInputs &&
+        focus.map((a) => (
+          <input key={a} type="hidden" name="emphasis" value={a} />
+        ))}
     </fieldset>
   );
 }

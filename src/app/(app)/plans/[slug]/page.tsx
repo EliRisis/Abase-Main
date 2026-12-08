@@ -46,6 +46,9 @@ type UserPlanWithPlanName = Pick<Tables<"user_plans">, "plan_id" | "status"> & {
   plans: Pick<Tables<"plans">, "name"> | null;
 };
 
+/** "a wide receiver", "an outfielder". */
+const withArticle = (noun: string) => `${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun}`;
+
 export default async function PlanDetailPage({
   params,
 }: {
@@ -146,7 +149,6 @@ export default async function PlanDetailPage({
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap gap-1">
-          {plan.sport && <Badge variant="primary"><SportIcon slug={plan.sport.slug} name={plan.sport.name} size={18} decorative />{plan.sport.name}</Badge>}
           {plan.position && <Badge><PositionIcon slug={plan.position.slug} sportSlug={plan.sport?.slug} name={plan.position.name} size={18} decorative />{plan.position.name}</Badge>}
           {plan.level && <Badge variant="default">{LEVEL_LABEL[plan.level]}</Badge>}
         </div>
@@ -162,7 +164,7 @@ export default async function PlanDetailPage({
           <p className="flex items-start gap-2 text-body">
             <Info size={16} className="mt-1 shrink-0 text-primary-text" />
             <span>
-              <span className="font-semibold">Why this matters:</span> {why.text}
+              <span className="font-semibold">{athletePosition ? `Why this matters for ${withArticle(athletePosition.name.toLowerCase())}:` : "Why this matters:"}</span> {why.text}
             </span>
           </p>
           {why.profile && (

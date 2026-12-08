@@ -446,7 +446,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
 
 function WhyNote({ position, text }: { position: string; text: string }) {
   return (
-    <Callout label={`Why this matters for a ${position.toLowerCase()}`}>{text}</Callout>
+    <Callout label={`Why this matters for ${/^[aeiou]/i.test(position) ? "an" : "a"} ${position.toLowerCase()}`}>{text}</Callout>
   );
 }
 

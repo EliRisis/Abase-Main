@@ -55,6 +55,25 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const { data: streakLogs } = await supabase.from("progress_logs").select("completed_at").eq("user_id", user.id).not("completed_at", "is", null).order("completed_at", { ascending: false }).limit(200);
   const streak = computeStreak((streakLogs ?? []).map((l) => l.completed_at!));
 
+  if (!userPlan && activeProgram) {
+    // Here from `?view=module` with a program already built: nothing to build, just no module running.
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-section py-20 text-center">
+        <WeightRoomIcon size={56} className="text-primary-text" />
+        <h1 className="text-display">No module running</h1>
+        <p className="max-w-sm text-body text-muted">Pick a module from the library to add extra work on top of your program.</p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button asChild size="lg">
+            <Link href="/plans">Browse modules</Link>
+          </Button>
+          <Button asChild size="lg" variant="outline">
+            <Link href="/program">Back to program</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   if (!userPlan) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-section py-20 text-center">
@@ -79,12 +98,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-section py-20 text-center">
         <Trophy size={48} className="text-primary-text" />
-        <h1 className="text-display">Plan complete</h1>
+        <h1 className="text-display">Module complete</h1>
         <p className="max-w-sm text-body text-muted">
           You finished all {userPlan.plan!.weeks} weeks of <strong>{userPlan.plan!.name}</strong>. Time to pick your next one.
         </p>
         <Button asChild size="lg">
-          <Link href="/plans">Browse plans</Link>
+          <Link href="/plans">Browse modules</Link>
         </Button>
       </div>
     );

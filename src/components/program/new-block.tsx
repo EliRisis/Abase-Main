@@ -3,7 +3,7 @@
 import { AlertTriangle } from "@/components/icons";
 import { useActionState, useRef, useState } from "react";
 import { generateProgramAction, type ActionResult } from "@/app/(app)/program/actions";
-import { DayChips } from "@/components/program/day-chips";
+import { DaysPerWeek } from "@/components/program/days-per-week";
 import { FocusPicker, PositionPicker, type BuildDefaults, type PositionOption } from "@/components/program/program-fields";
 import { SeasonPicker } from "@/components/program/season-picker";
 import { Button } from "@/components/ui/button";
@@ -109,13 +109,8 @@ export function NewBlockForm({
           </div>
           <Segmented label="Typical session length" value={minutes} onChange={setMinutes} options={SESSION_MINUTE_OPTIONS.map((m) => ({ value: m, label: `${m} min` }))} />
         </div>
-        <div>
-          <span className="text-label text-muted">Which days can you train?</span>
-          <div className="mt-2">
-            <DayChips value={trainingDays} onChange={setTrainingDays} />
-          </div>
-        </div>
-        <p className="-mt-2 text-caption text-muted">{EQUIPMENT_HINT[equipment]}. Gym gets one session per day you pick; field is its own schedule.</p>
+        <DaysPerWeek value={trainingDays} onChange={setTrainingDays} keep={defaults.trainingDays ?? undefined} />
+        <p className="-mt-2 text-caption text-muted">{EQUIPMENT_HINT[equipment]}. Gym gets one session per training day; field is its own schedule.</p>
         <input type="hidden" name="level" value={level} />
         <input type="hidden" name="equipmentAccess" value={equipment} />
         <input type="hidden" name="sessionMinutes" value={minutes} />

@@ -19,6 +19,7 @@ export async function completeOnboardingAction(
     positionId: formData.get("positionId"),
     level: formData.get("level"),
     trainingDays: formData.getAll("trainingDays"),
+    emphasis: formData.getAll("emphasis").map(String).filter(Boolean),
   });
 
   if (!parsed.success) {
@@ -50,6 +51,6 @@ export async function completeOnboardingAction(
 
   // Straight into the athlete's first built program (not a library screen). If building
   // fails for any reason the program page offers the builder form, so nobody is stranded.
-  await generateProgram(supabase, user.id, { trainingDays: parsed.data.trainingDays });
+  await generateProgram(supabase, user.id, { trainingDays: parsed.data.trainingDays, emphasis: parsed.data.emphasis });
   redirect("/program?welcome=1");
 }

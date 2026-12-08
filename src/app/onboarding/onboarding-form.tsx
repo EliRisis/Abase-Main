@@ -5,13 +5,14 @@ import { ArrowLeft, ArrowRight, Check } from "@/components/icons";
 import { useMemo, useState } from "react";
 import { useActionState } from "react";
 import { completeOnboardingAction, type OnboardingActionResult } from "./actions";
-import { DayChips } from "@/components/program/day-chips";
+import { DaysPerWeek } from "@/components/program/days-per-week";
+import { FocusPicker } from "@/components/program/program-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { defaultTrainingDays } from "@/lib/program/schedule";
 import { cn } from "@/lib/utils";
-import type { Tables } from "@/lib/database.types";
+import type { Tables, TrainingAttribute } from "@/lib/database.types";
 
 const LEVELS = [
   {
@@ -51,6 +52,7 @@ export function OnboardingForm({
   const [sportId, setSportId] = useState<string | null>(null);
   const [positionId, setPositionId] = useState<string | null>(null);
   const [level, setLevel] = useState<string | null>(null);
+  const [focus, setFocus] = useState<TrainingAttribute[]>([]);
   const [trainingDays, setTrainingDays] = useState<number[]>(defaultTrainingDays(4));
 
   const positionsForSport = useMemo(
@@ -63,6 +65,7 @@ export function OnboardingForm({
     { key: "sport", label: "Sport", valid: !!sportId },
     { key: "position", label: "Position", valid: !!positionId },
     { key: "level", label: "Level", valid: !!level },
+    { key: "focus", label: "Focus", valid: true },
     { key: "days", label: "Days", valid: trainingDays.length >= 2 },
   ];
   const isLastStep = step === steps.length - 1;
@@ -75,11 +78,26 @@ export function OnboardingForm({
   }
 
   return (
-    <form action={formAction} className="flex flex-1 flex-col">
+    <form
+      action={formAction}
+      onSubmit={(e) => {
+        if (!isLastStep) e.preventDefault();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target instanceof HTMLInputElement && !isLastStep) {
+          e.preventDefault();
+          goNext();
+        }
+      }}
+      className="flex flex-1 flex-col"
+    >
       <input type="hidden" name="displayName" value={displayName} />
       <input type="hidden" name="sportId" value={sportId ?? ""} />
       <input type="hidden" name="positionId" value={positionId ?? ""} />
       <input type="hidden" name="level" value={level ?? ""} />
+      {focus.map((a) => (
+        <input key={a} type="hidden" name="emphasis" value={a} />
+      ))}
 
       <div className="mb-8 flex items-center gap-2">
         {steps.map((s, i) => (
@@ -230,11 +248,21 @@ export function OnboardingForm({
 
         {step === 4 && (
           <div className="flex flex-col gap-2">
-            <h1 className="text-title">Which days can you train?</h1>
+            <h1 className="text-title">Anything to work on most?</h1>
             <p className="mb-4 text-body text-muted">
-              Your program builds a session for each one, the same days every week.
+              Optional. You can change this any time in Adjust program.
             </p>
-            <DayChips value={trainingDays} onChange={setTrainingDays} />
+            <FocusPicker focus={focus} setFocus={setFocus} noInputs />
+          </div>
+        )}
+
+        {step === 5 && (
+          <div className="flex flex-col gap-2">
+            <h1 className="text-title">How many days a week?</h1>
+            <p className="mb-4 text-body text-muted">
+              Your program puts a session on each, spread across the week. You can move a week&apos;s days later.
+            </p>
+            <DaysPerWeek value={trainingDays} onChange={setTrainingDays} label="Training days" />
           </div>
         )}
       </div>
@@ -258,6 +286,7 @@ export function OnboardingForm({
         )}
         {isLastStep ? (
           <Button
+            key="submit"
             type="submit"
             size="lg"
             className="flex-1"
@@ -268,6 +297,7 @@ export function OnboardingForm({
           </Button>
         ) : (
           <Button
+            key="next"
             type="button"
             size="lg"
             className="flex-1"

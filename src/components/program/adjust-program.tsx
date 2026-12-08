@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { adjustProgramAction, type ActionResult } from "@/app/(app)/program/actions";
-import { DayChips } from "@/components/program/day-chips";
+import { DaysPerWeek } from "@/components/program/days-per-week";
 import { FocusPicker, PositionPicker, type PositionOption } from "@/components/program/program-fields";
 import { SeasonPicker } from "@/components/program/season-picker";
 import { Button } from "@/components/ui/button";
@@ -72,10 +72,7 @@ export function AdjustProgram({
         <input type="hidden" name="phase" value={phase} />
       </div>
 
-      <div className="flex flex-col gap-1">
-        <span className="text-label text-muted">Which days can you train?</span>
-        <DayChips value={trainingDays} onChange={setTrainingDays} />
-      </div>
+      <DaysPerWeek value={trainingDays} onChange={setTrainingDays} keep={initial.trainingDays} />
 
       <FocusPicker focus={focus} setFocus={setFocus} />
 

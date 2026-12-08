@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { trainingDaysSchema } from "./program";
+import { generateProgramSchema, trainingDaysSchema } from "./program";
 
 export const onboardingSchema = z.object({
   displayName: z.string().trim().min(2, "Enter at least 2 characters").max(60),
@@ -11,8 +11,8 @@ export const onboardingSchema = z.object({
 });
 export type OnboardingInput = z.infer<typeof onboardingSchema>;
 
-/** The one place onboarding asks which days the athlete trains, before the first program is built. */
-export const completeOnboardingSchema = onboardingSchema.extend({ trainingDays: trainingDaysSchema });
+/** Onboarding also asks how many days a week (sent as the spread of weekdays) and up to two focus areas. */
+export const completeOnboardingSchema = onboardingSchema.extend({ trainingDays: trainingDaysSchema, emphasis: generateProgramSchema.shape.emphasis });
 
 /** Profile edits add an optional second position (for athletes who play more than one). */
 export const profileSchema = onboardingSchema

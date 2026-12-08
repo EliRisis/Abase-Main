@@ -3,7 +3,7 @@ import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { LogMetricDialog } from "@/components/metrics/log-metric-dialog";
 import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 import { detectPlateaus } from "@/lib/program/plateau";
-import { CATEGORY_LABEL } from "@/lib/training";
+import { ATTRIBUTE_LABEL, CATEGORY_LABEL } from "@/lib/training";
 import type { Tables } from "@/lib/database.types";
 
 export const metadata = { title: "Metrics" };
@@ -111,7 +111,7 @@ export default async function MetricsPage() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-subheading">{metric.name}</p>
-                  <p className="text-caption text-muted">{CATEGORY_LABEL[metric.category]}</p>
+                  <p className="text-caption text-muted">{metric.attribute ? ATTRIBUTE_LABEL[metric.attribute] : CATEGORY_LABEL[metric.category]}</p>
                 </div>
                 <LogMetricDialog metric={metric} />
               </div>

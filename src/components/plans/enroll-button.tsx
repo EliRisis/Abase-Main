@@ -26,7 +26,7 @@ function SubmitButton({
       loading={pending}
       onClick={onGate}
     >
-      Enroll in this plan
+      Add this module
     </Button>
   );
 }
@@ -61,10 +61,10 @@ export function EnrollButton({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Switch plans?</DialogTitle>
+            <DialogTitle>Switch modules?</DialogTitle>
             <DialogDescription>
-              You&apos;re currently enrolled in &quot;{activePlanName}&quot;. Enrolling in
-              &quot;{planName}&quot; will end that plan and start this one from week 1.
+              You&apos;re running &quot;{activePlanName}&quot;. Adding
+              &quot;{planName}&quot; ends that module and starts this one from week 1. Your program is not affected.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -77,7 +77,7 @@ export function EnrollButton({
                 formRef.current?.requestSubmit();
               }}
             >
-              Switch plan
+              Switch module
             </Button>
           </DialogFooter>
         </DialogContent>
