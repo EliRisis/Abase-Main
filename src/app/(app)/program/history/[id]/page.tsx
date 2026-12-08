@@ -2,6 +2,7 @@ import { PositionIcon } from "@/components/icons/app-icon";
 import { CheckCircle2 } from "@/components/icons";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { notFound } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
 import { SessionExercises, type ExerciseLine } from "@/components/session/session-exercises";
 import { SessionIcon } from "@/components/session/session-ui";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +12,13 @@ import { groupSessions, SESSION_SHORT, sessionsDoneFor, type Session } from "@/l
 import { INTENSITY_LABEL, INTENSITY_VARIANT, PHASE_LABEL, WEEKDAY_NAMES } from "@/lib/training";
 import type { MovementPattern, Tables } from "@/lib/database.types";
 
-export const metadata = { title: "Archived block" };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const supabase = await createClient();
+  const { data: program } = await supabase.from("user_programs").select("phase, started_on, position_id").eq("id", (await params).id).maybeSingle();
+  if (!program) return { title: "Archived block" };
+  const { data: pos } = program.position_id ? await supabase.from("positions").select("name").eq("id", program.position_id).maybeSingle() : { data: null };
+  return { title: `${pos?.name ?? "Program"} · ${PHASE_LABEL[program.phase as keyof typeof PHASE_LABEL]} block from ${program.started_on}` };
+}
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 type DayRow = Tables<"user_program_days"> & { user_program_day_exercises: (Tables<"user_program_day_exercises"> & { exercise: { movement_pattern: MovementPattern | null } | null })[] };

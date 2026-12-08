@@ -2,7 +2,7 @@ import { ArchetypesManager } from "./archetypes-manager";
 import { requireAdminProfile } from "@/lib/auth/require-profile";
 import type { Tables } from "@/lib/database.types";
 
-export const metadata = { title: "Position Archetypes" };
+export const metadata = { title: "Archetypes" };
 
 export default async function AdminArchetypesPage() {
   const { supabase } = await requireAdminProfile();

@@ -21,6 +21,12 @@ import { WEEKDAY_LABELS } from "@/lib/plan-schedule";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables, TrainingSetting } from "@/lib/database.types";
 
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("plans").select("name").eq("slug", (await params).slug).maybeSingle();
+  return { title: data?.name ?? "Module" };
+}
+
 const LEVEL_LABEL: Record<string, string> = {
   beginner: "Beginner",
   intermediate: "Intermediate",
@@ -134,7 +140,7 @@ export default async function PlanDetailPage({
               className="rounded-card"
             />
           )}
-          <SportIcon slug={plan.sport?.slug} name={plan.sport?.name} size={plan.position || athletePosition ? 40 : 64} className="rounded-card" />
+          <SportIcon slug={plan.sport?.slug} name={plan.sport?.name} size={plan.position || athletePosition ? 40 : 64} className="rounded-card" decorative={!!plan.sport} />
         </span>
       </div>
 

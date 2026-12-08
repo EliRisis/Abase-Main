@@ -2,7 +2,7 @@ import { Dumbbell, ListTree, Trophy, Users } from "@/components/icons";
 import Link from "next/link";
 import { requireAdminProfile } from "@/lib/auth/require-profile";
 
-export const metadata = { title: "Admin" };
+export const metadata = { title: "Overview" };
 
 export default async function AdminOverviewPage() {
   const { supabase } = await requireAdminProfile();

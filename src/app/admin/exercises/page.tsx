@@ -1,7 +1,7 @@
 import { ExercisesManager } from "./exercises-manager";
 import { requireAdminProfile } from "@/lib/auth/require-profile";
 
-export const metadata = { title: "Manage Exercises" };
+export const metadata = { title: "Exercises" };
 
 export default async function AdminExercisesPage() {
   const { supabase } = await requireAdminProfile();

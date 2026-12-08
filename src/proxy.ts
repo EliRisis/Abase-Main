@@ -14,19 +14,19 @@ export async function proxy(request: NextRequest) {
   const response = await updateSession(request);
   const { pathname } = request.nextUrl;
 
-  if (!isPrivatePath(pathname)) {
-    return response;
-  }
-
-  // updateSession has already refreshed cookies onto `response`; check auth
-  // via the cookie presence is unreliable, so re-derive from the response's
-  // own Supabase client would be redundant here. Instead we rely on layouts
-  // deeper in the tree (which run getUser()) for the authoritative check,
-  // and only use this as a fast-path redirect for obviously signed-out
-  // requests to protected sections.
+  // Cookie presence is only a fast path: the layouts (which run getUser()) do the real check.
   const hasSupabaseCookie = request.cookies
     .getAll()
     .some((c) => c.name.startsWith("sb-") && c.name.includes("-auth-token"));
+
+  // The home page is static; a signed-in athlete goes straight to Today.
+  if (pathname === "/" && hasSupabaseCookie) {
+    return NextResponse.redirect(new URL("/today", request.url));
+  }
+
+  if (!isPrivatePath(pathname)) {
+    return response;
+  }
 
   if (!hasSupabaseCookie) {
     const url = request.nextUrl.clone();
@@ -41,6 +41,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icons|manifest.webmanifest|sw.js).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icons|manifest.webmanifest|sw.js|robots.txt|sitemap.xml|llms.txt).*)",
   ],
 };

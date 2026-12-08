@@ -51,7 +51,7 @@ export function SportsManager({ sports }: { sports: Tables<"sports">[] }) {
               </div>
             </div>
             <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon" onClick={() => setEditing(sport)}>
+              <Button variant="ghost" size="icon" aria-label={`Edit ${sport.name}`} onClick={() => setEditing(sport)}>
                 <Pencil size={15} />
               </Button>
               <DeleteButton id={sport.id} name={sport.name} />
@@ -94,7 +94,7 @@ function DeleteButton({ id, name }: { id: string; name: string }) {
 
   return (
     <>
-      <Button variant="ghost" size="icon" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="icon" aria-label={`Delete ${name}`} onClick={() => setOpen(true)}>
         <Trash2 size={15} className="text-danger" />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

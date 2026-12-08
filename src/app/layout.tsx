@@ -4,6 +4,7 @@ import Script from "next/script";
 import { Toaster } from "sonner";
 import { PwaRegister } from "@/components/pwa-register";
 import { ThemeProvider } from "@/components/theme/theme-provider";
+import { IS_PRODUCTION, NO_INDEX, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const THEME_SCRIPT = `
@@ -29,13 +30,22 @@ const display = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "Abase · Strength and speed training for your position",
+    default: `${SITE_NAME} · ${SITE_TAGLINE}`,
     template: "%s · Abase",
   },
   description:
     "Position-specific workouts and multi-week training plans for athletes.",
-  applicationName: "Abase",
+  applicationName: SITE_NAME,
+  // Public pages are indexable on the production deploy only; private layouts override this with noindex.
+  robots: IS_PRODUCTION ? { index: true, follow: true } : NO_INDEX,
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    locale: "en_US",
+  },
+  twitter: { card: "summary_large_image" },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black",

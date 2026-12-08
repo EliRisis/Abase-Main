@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import type { Json, Tables, TrainingAttribute } from "@/lib/database.types";
 import { Callout } from "@/components/ui/callout";
 
-export const metadata = { title: "Your Program" };
+export const metadata = { title: "Your program" };
 
 type DayRow = Tables<"user_program_days"> & { user_program_day_exercises: DayExerciseRow[] };
 interface Rationale {

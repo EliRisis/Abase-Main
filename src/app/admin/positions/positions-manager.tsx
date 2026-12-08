@@ -86,7 +86,7 @@ export function PositionsManager({
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-1">
-              <Button variant="ghost" size="icon" onClick={() => setEditing(position)}>
+              <Button variant="ghost" size="icon" aria-label={`Edit ${position.name}`} onClick={() => setEditing(position)}>
                 <Pencil size={15} />
               </Button>
               <DeleteButton id={position.id} name={position.name} />
@@ -133,7 +133,7 @@ function DeleteButton({ id, name }: { id: string; name: string }) {
 
   return (
     <>
-      <Button variant="ghost" size="icon" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="icon" aria-label={`Delete ${name}`} onClick={() => setOpen(true)}>
         <Trash2 size={15} className="text-danger" />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

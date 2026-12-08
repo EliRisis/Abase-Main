@@ -73,7 +73,7 @@ function DeleteButton({ id, name }: { id: string; name: string }) {
 
   return (
     <>
-      <Button variant="ghost" size="icon" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="icon" aria-label={`Delete ${name}`} onClick={() => setOpen(true)}>
         <Trash2 size={15} className="text-danger" />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

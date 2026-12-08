@@ -1,7 +1,7 @@
 import { PositionsManager } from "./positions-manager";
 import { requireAdminProfile } from "@/lib/auth/require-profile";
 
-export const metadata = { title: "Manage Positions" };
+export const metadata = { title: "Positions" };
 
 export default async function AdminPositionsPage() {
   const { supabase } = await requireAdminProfile();

@@ -17,7 +17,7 @@ import type { Tables, TrainingSetting } from "@/lib/database.types";
 import { SessionIcon } from "@/components/session/session-ui";
 import { Callout } from "@/components/ui/callout";
 
-export const metadata = { title: "Today" };
+export const metadata = { title: "Today's module" };
 
 type UserPlanWithPlan = Tables<"user_plans"> & {
   plan: (Pick<Tables<"plans">, "id" | "name" | "slug" | "weeks" | "days_per_week"> & { sport: Pick<Tables<"sports">, "name"> | null }) | null;

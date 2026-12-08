@@ -2,6 +2,9 @@ import Link from "next/link";
 import { AdminNav } from "@/components/layout/admin-nav";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { requireAdminProfile } from "@/lib/auth/require-profile";
+import { NO_INDEX } from "@/lib/site";
+
+export const metadata = { title: { default: "Admin", template: "%s · Admin · Abase" }, robots: NO_INDEX };
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdminProfile();

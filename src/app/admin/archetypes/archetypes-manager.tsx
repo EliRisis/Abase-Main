@@ -67,7 +67,7 @@ export function ArchetypesManager({
             </div>
             <div className="flex shrink-0 items-center gap-1">
               <WeightsDialog archetype={a} weights={weightsByArchetype[a.id] ?? []} />
-              <Button variant="ghost" size="icon" onClick={() => setEditing(a)}>
+              <Button variant="ghost" size="icon" aria-label={`Edit ${a.name}`} onClick={() => setEditing(a)}>
                 <Pencil size={15} />
               </Button>
               <DeleteButton id={a.id} name={a.name} />
@@ -110,7 +110,7 @@ function DeleteButton({ id, name }: { id: string; name: string }) {
 
   return (
     <>
-      <Button variant="ghost" size="icon" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="icon" aria-label={`Delete ${name}`} onClick={() => setOpen(true)}>
         <Trash2 size={15} className="text-danger" />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>

@@ -1,22 +1,21 @@
 import { ArrowRight, FieldIcon, LineChart, WeightRoomIcon } from "@/components/icons";
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { createClient } from "@/lib/supabase/server";
+import type { Metadata } from "next";
+import { homeJsonLd, jsonLdScript } from "@/lib/json-ld";
 
-export default async function Home() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+export const metadata: Metadata = {
+  description:
+    "Abase builds a weekly program for your sport and position: weight room, field and recovery sessions, with every set, rep and sprint time logged.",
+  alternates: { canonical: "/" },
+};
 
-  if (user) {
-    redirect("/today");
-  }
-
+/** Static. Signed-in visitors never see it: the proxy sends them to /today. */
+export default function Home() {
   return (
     <div className="flex flex-1 flex-col bg-background">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(homeJsonLd()) }} />
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-5 py-5 safe-top">
         <span className="flex items-center gap-2 text-title leading-none tracking-wide">
           <span className="flex h-7 w-7 items-center justify-center rounded-chip bg-primary text-primary-foreground">

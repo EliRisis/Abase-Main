@@ -25,7 +25,7 @@ export function PlanCard({ plan }: { plan: PlanWithRelations }) {
       </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div>
-          <h3 className="text-heading leading-tight">{plan.name}</h3>
+          <h2 className="text-heading leading-tight">{plan.name}</h2>
           {plan.description && (
             <p className="mt-1 line-clamp-2 text-body text-muted">
               {plan.description}

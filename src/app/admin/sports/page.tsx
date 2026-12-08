@@ -1,7 +1,7 @@
 import { SportsManager } from "./sports-manager";
 import { requireAdminProfile } from "@/lib/auth/require-profile";
 
-export const metadata = { title: "Manage Sports" };
+export const metadata = { title: "Sports" };
 
 export default async function AdminSportsPage() {
   const { supabase } = await requireAdminProfile();

@@ -23,6 +23,7 @@ const UNIT_LABEL = { yd: "yd", m: "m", s: "sec", min: "min" } as const;
  */
 export function FieldLogger({
   name,
+  nested,
   spec,
   restSeconds,
   note,
@@ -30,6 +31,7 @@ export function FieldLogger({
   sets: initial,
 }: {
   name: string;
+  nested?: boolean;
   spec: FieldSpec;
   restSeconds: number | null;
   note: string | null;
@@ -92,7 +94,7 @@ export function FieldLogger({
     <div className="surface-card overflow-hidden">
       <div className="lane-stripes flex items-start justify-between gap-3 border-b border-border px-card-sm py-3">
         <div className="min-w-0">
-          <h2 className="text-heading">{name}</h2>
+          {nested ? <h3 className="text-heading">{name}</h3> : <h2 className="text-heading">{name}</h2>}
           {note && <p className="mt-1 text-caption text-muted">{note}</p>}
         </div>
         <div className="shrink-0 text-right">

@@ -3,7 +3,7 @@ import { createPlanAction } from "../actions";
 import { PlanForm } from "../plan-form";
 import { requireAdminProfile } from "@/lib/auth/require-profile";
 
-export const metadata = { title: "New Plan" };
+export const metadata = { title: "New plan" };
 
 export default async function NewPlanPage() {
   const { supabase } = await requireAdminProfile();

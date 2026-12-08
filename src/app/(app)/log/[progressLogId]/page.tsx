@@ -13,10 +13,23 @@ import { fieldSpec, SESSION_HINT, SESSION_LABEL, type Session } from "@/lib/prog
 import { lastLogged } from "@/lib/program/service";
 import { whyNoteFor } from "@/lib/program/why";
 import { createClient } from "@/lib/supabase/server";
+import { sessionTitle } from "@/lib/program/schedule";
 import type { PrescriptionMode, Tables, TrainingSetting } from "@/lib/database.types";
 import { Callout } from "@/components/ui/callout";
 
-export const metadata = { title: "Log Session" };
+/** "Lower-Body Strength": the session's own name, for the tab title. */
+async function sessionName(progressLogId: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("progress_logs").select("workout:workouts(name), day:user_program_days(title)").eq("id", progressLogId).maybeSingle();
+  const day = (data?.day as unknown as { title: string | null } | null)?.title;
+  const workout = (data?.workout as unknown as { name: string } | null)?.name;
+  return day ? sessionTitle(day) : (workout ?? null);
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ progressLogId: string }> }) {
+  const name = await sessionName((await params).progressLogId);
+  return { title: name ? `Log · ${name}` : "Log session" };
+}
 
 type ProgressLogWithWorkout = Tables<"progress_logs"> & {
   workout: Pick<Tables<"workouts">, "id" | "name" | "description" | "estimated_minutes" | "why_note"> | null;
@@ -215,6 +228,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
                   <FieldLogger
                     key={`${c.key}:${ticked}`}
                     name={c.name}
+                    nested={!!g.block}
                     spec={spec}
                     restSeconds={c.rest}
                     note={c.note}
@@ -228,6 +242,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
                   <RecoveryLogger
                     key={`${c.key}:${ticked}`}
                     name={c.name}
+                    nested={!!g.block}
                     prescription={`${c.sets} × ${c.reps}`}
                     note={c.note}
                     sets={c.logs.map((l) => ({ id: l.id, setNumber: l.set_number, completed: l.completed }))}
@@ -245,6 +260,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
               return (
                 <ExerciseLogger
                   key={`${c.key}:${ticked}`}
+                  nested={!!g.block}
                   name={c.name}
                   prescription={`${c.sets} sets × ${c.reps}${c.target ? ` @ ${c.target} ${c.unit}` : ""}`}
                   note={c.note}

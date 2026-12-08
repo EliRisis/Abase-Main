@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import { OnboardingForm } from "./onboarding-form";
 import { createClient } from "@/lib/supabase/server";
+import { NO_INDEX } from "@/lib/site";
+
+export const metadata = { title: "Set up your program", robots: NO_INDEX };
 
 export default async function OnboardingPage() {
   const supabase = await createClient();

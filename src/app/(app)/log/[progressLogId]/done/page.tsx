@@ -9,9 +9,22 @@ import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { assignModuleSessions, groupSessions, SESSION_LABEL, SESSION_SHORT, sessionsDoneFor, type Session } from "@/lib/program/sessions";
 import { createClient } from "@/lib/supabase/server";
+import { sessionTitle } from "@/lib/program/schedule";
 import type { TrainingSetting } from "@/lib/database.types";
 
-export const metadata = { title: "Session done" };
+/** "Lower-Body Strength": the session's own name, for the tab title. */
+async function sessionName(progressLogId: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("progress_logs").select("workout:workouts(name), day:user_program_days(title)").eq("id", progressLogId).maybeSingle();
+  const day = (data?.day as unknown as { title: string | null } | null)?.title;
+  const workout = (data?.workout as unknown as { name: string } | null)?.name;
+  return day ? sessionTitle(day) : (workout ?? null);
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ progressLogId: string }> }) {
+  const name = await sessionName((await params).progressLogId);
+  return { title: name ? `${name} done` : "Session done" };
+}
 
 export default async function SessionDonePage({ params }: { params: Promise<{ progressLogId: string }> }) {
   const { progressLogId } = await params;

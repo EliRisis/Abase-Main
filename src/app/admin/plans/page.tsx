@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { requireAdminProfile } from "@/lib/auth/require-profile";
 import type { Tables } from "@/lib/database.types";
 
-export const metadata = { title: "Manage Plans" };
+export const metadata = { title: "Plans" };
 
 type PlanRow = Tables<"plans"> & {
   sport: Pick<Tables<"sports">, "name" | "slug"> | null;

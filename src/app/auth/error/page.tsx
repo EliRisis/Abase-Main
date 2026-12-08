@@ -1,6 +1,9 @@
 import { AlertTriangle } from "@/components/icons";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { NO_INDEX } from "@/lib/site";
+
+export const metadata = { title: "Sign-in link problem", robots: NO_INDEX };
 
 export default function AuthErrorPage() {
   return (

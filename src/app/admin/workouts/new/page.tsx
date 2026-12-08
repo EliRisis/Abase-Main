@@ -3,7 +3,7 @@ import { createWorkoutAction } from "../actions";
 import { WorkoutForm } from "../workout-form";
 import { requireAdminProfile } from "@/lib/auth/require-profile";
 
-export const metadata = { title: "New Workout" };
+export const metadata = { title: "New workout" };
 
 export default async function NewWorkoutPage() {
   const { supabase } = await requireAdminProfile();

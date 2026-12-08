@@ -1,3 +1,4 @@
+import { createClient } from "@/lib/supabase/server";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { notFound } from "next/navigation";
 import { ScheduleEditor } from "./schedule-editor";
@@ -5,7 +6,11 @@ import { updatePlanAction } from "../actions";
 import { PlanForm } from "../plan-form";
 import { requireAdminProfile } from "@/lib/auth/require-profile";
 
-export const metadata = { title: "Edit Plan" };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("plans").select("name").eq("id", (await params).id).maybeSingle();
+  return { title: data ? `Edit ${data.name}` : "Edit plan" };
+}
 
 export default async function EditPlanPage({
   params,

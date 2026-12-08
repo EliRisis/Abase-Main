@@ -1,7 +1,7 @@
 import { PlansBrowser, type PlanWithRelations } from "@/components/plans/plans-browser";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata = { title: "Plan Library" };
+export const metadata = { title: "Modules" };
 
 export default async function PlansPage() {
   const supabase = await createClient();
