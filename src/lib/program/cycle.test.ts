@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { assembleProgram, BALANCE_BAND, validateProgram, type AssembleInput } from "./assembler";
 import { focusLabel, groupVolume, MUSCLE_GROUPS } from "./focus";
+import { drillDistance, prescribe } from "./prescription";
 import { isBehind, isDue, nextPointer } from "./schedule";
 
 const content = JSON.parse(readFileSync(new URL("./__fixtures__/content.json", import.meta.url), "utf8"));
@@ -90,4 +91,16 @@ test("no gym day is a pile of core work", () => {
       assert.ok(core.length <= 3, `${gym} days, day ${d.dayNumber}: ${core.length} core exercises`);
     }
   }
+});
+
+test("drills show their own distance", () => {
+  assert.equal(drillDistance("10-Yard Acceleration"), "10 yd");
+  assert.equal(drillDistance("40-Yard Sprint"), "40 yd");
+  assert.equal(drillDistance("200-Meter Tempo Run"), "200 m");
+  assert.equal(drillDistance("Flying 30"), "30 yd");
+  for (const course of ["T-Drill", "3-Cone L-Drill", "Cone Shuttle (5-10-5)", "Ladder In-Out", "Box Drill", "Gasser Sprints"]) assert.equal(drillDistance(course), "1 rep", course);
+  for (const plain of ["A-Skip", "Carioca", "Hill Sprint", "Farmer's Carry", "Sled Push"]) assert.equal(drillDistance(plain), null, plain);
+  const ctx = { intensity: "high", volumePct: 100, level: "intermediate", block: "main" } as const;
+  assert.equal(prescribe({ mode: "drill", name: "40-Yard Sprint" }, "speed", ctx).reps, "40 yd");
+  assert.equal(prescribe({ mode: "drill", name: "300-Yard Shuttle" }, "conditioning", ctx).sets, 3);
 });

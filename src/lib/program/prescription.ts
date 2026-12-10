@@ -123,6 +123,18 @@ const MODERATE_OVERRIDE: Partial<Record<PrescriptionMode, Partial<Record<Attribu
   },
 };
 
+/** Drills run as a set course: one run through is the rep, whatever its length. */
+const COURSE_DRILL = /(ladder|shuffle|footwork|shuttle|gasser|reaction|mirror|closeout|cone|\b(t|w|y|l|box|drop-step|pocket slide|5-0-5)[- ]drill\b|5-0-5|figure-8|zig-zag|court line)/i;
+
+/** The distance a drill is named for, "1 rep" for a course, or null to keep the general rule. */
+export function drillDistance(name: string): string | null {
+  const named = /^(\d+)-(yard|meter)\b/i.exec(name);
+  if (named) return `${named[1]} ${named[2].toLowerCase() === "yard" ? "yd" : "m"}`;
+  const flying = /^flying (\d+)$/i.exec(name);
+  if (flying) return `${flying[1]} yd`;
+  return COURSE_DRILL.test(name) ? "1 rep" : null;
+}
+
 function tempoCue(tempo: string | null): string | null {
   if (!tempo) return null;
   if (tempo === "explosive") return CUE.power;
@@ -156,7 +168,7 @@ function blockAdjust(base: Base, mode: PrescriptionMode, role: Attribute, block:
 }
 
 export function prescribe(
-  exercise: { mode: PrescriptionMode },
+  exercise: { mode: PrescriptionMode; name: string },
   role: Attribute,
   ctx: RxContext,
   override?: RolePrescription | null,
@@ -181,6 +193,9 @@ export function prescribe(
   if (ctx.level === "beginner" && loadPct) loadPct = Math.max(30, loadPct - 5);
   if (ctx.goEasy && loadPct) loadPct = Math.max(30, loadPct - 15);
   if (ctx.intensity === "low" && exercise.mode !== "mobility" && exercise.mode !== "steady") sets = Math.min(sets, 2);
+  // only the general "N yd" defaults are replaced; an admin override or a timed prescription stands
+  const reps = !override && exercise.mode === "drill" && / yd$/.test(base.reps) ? (drillDistance(exercise.name) ?? base.reps) : base.reps;
+  if (parseInt(reps, 10) >= 300) sets = Math.min(sets, 3);
 
   const parts: string[] = [];
   parts.push(base.cue ?? CUE[role]);
@@ -188,7 +203,7 @@ export function prescribe(
   if (ctx.goEasy) parts.push("you flagged an area this loads, so go lighter and stop well short of discomfort");
   const note = parts.join(" · ").slice(0, 200);
 
-  return { sets, reps: base.reps, restSeconds: base.rest ?? null, loadPct, note };
+  return { sets, reps, restSeconds: base.rest ?? null, loadPct, note };
 }
 
 const MINUTES_PER_SET: Record<PrescriptionMode, number> = {

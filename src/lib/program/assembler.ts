@@ -1038,14 +1038,14 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
           .sort((x, y) => y.attrs[a] - x.attrs[a] || x.name.localeCompare(y.name));
         const fits = (e: ExerciseInput) => {
           if (!input.sessionMinutes) return true;
-          const rx0 = prescribe({ mode: e.mode }, a, { intensity: target.day.intensity, volumePct: target.day.volumePct, level: input.level, block: "finisher" });
+          const rx0 = prescribe(e, a, { intensity: target.day.intensity, volumePct: target.day.volumePct, level: input.level, block: "finisher" });
           const total = estimateMinutes([...target.day.exercises.map((x) => ({ mode: x.mode, sets: x.sets, reps: x.reps })), { mode: e.mode, sets: rx0.sets, reps: rx0.reps }]);
           return total <= input.sessionMinutes + slack;
         };
         const fitting = options.filter(fits);
         const pick = fitting[(wk.week - 1 + (input.variation ?? 0)) % Math.max(1, Math.min(3, fitting.length))];
         if (!pick) continue;
-        const rx = prescribe({ mode: pick.mode }, a, { intensity: target.day.intensity, volumePct: target.day.volumePct, level: input.level, block: "finisher" });
+        const rx = prescribe(pick, a, { intensity: target.day.intensity, volumePct: target.day.volumePct, level: input.level, block: "finisher" });
         target.day.exercises.push({
           exerciseId: pick.id, name: pick.name, block: "finisher", role: a, order: target.day.exercises.length, sets: rx.sets, reps: rx.reps,
           restSeconds: rx.restSeconds, loadPct: rx.loadPct, rxNote: rx.note, mode: pick.mode, pattern: pick.pattern, goEasy: false,
@@ -1112,7 +1112,7 @@ const slotOffsets = (n: number): number[] => Array.from({ length: n }, (_, i) =>
 const rxOf = (x: AssembledExercise) => ({ mode: x.mode, sets: x.sets, reps: x.reps });
 
 function addExercise(target: WeekDay, e: ExerciseInput, role: Attribute, input: AssembleInput) {
-  const rx = prescribe({ mode: e.mode }, role, { intensity: target.day.intensity, volumePct: target.day.volumePct, level: input.level, block: "accessory" }, e.rolePrescriptions[role] ?? null);
+  const rx = prescribe(e, role, { intensity: target.day.intensity, volumePct: target.day.volumePct, level: input.level, block: "accessory" }, e.rolePrescriptions[role] ?? null);
   target.day.exercises.push({
     exerciseId: e.id, name: e.name, block: "accessory", role, order: target.day.exercises.length, sets: rx.sets, reps: rx.reps,
     restSeconds: rx.restSeconds, loadPct: rx.loadPct, rxNote: rx.note, mode: e.mode, pattern: e.pattern, goEasy: false, setting: target.day.setting,
@@ -1284,7 +1284,7 @@ function finalizeDay(args: {
   let roles = args.roles;
   const build = (list: typeof roles): AssembledExercise[] => list.map((r, order) => {
     const rx = prescribe(
-      { mode: r.e.mode },
+      r.e,
       r.slot.role,
       { intensity: args.dayIntensity, volumePct: args.volume, level: args.level, block: r.slot.block, goEasy: r.goEasy, focus: input.emphasis.slice(0, 2).includes(r.slot.role) && !args.wk.deload },
       r.e.rolePrescriptions[r.slot.role] ?? null,
