@@ -8,13 +8,11 @@ import type { ExerciseLine } from "@/components/session/session-exercises";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { effectiveWeekNumber, isPlanFinished, isoWeekday, WEEKDAY_SHORT } from "@/lib/plan-schedule";
 import { assignModuleSessions, equipmentFor, groupSessions, SESSION_SHORT, sessionsDoneFor, type Session } from "@/lib/program/sessions";
 import { computeStreak } from "@/lib/progress-stats";
 import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 import { cn } from "@/lib/utils";
 import type { Tables, TrainingSetting } from "@/lib/database.types";
-import { SessionIcon } from "@/components/session/session-ui";
 import { Callout } from "@/components/ui/callout";
 
 export const metadata = { title: "Today's module" };
@@ -92,7 +90,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const finished = isPlanFinished(userPlan.started_at, userPlan.plan!.weeks);
+  // A module is worked through in order: Day 1, 2, 3 ... The next one not completed is up.
+  const { data: planWorkouts } = (await supabase
+    .from("plan_workouts")
+    .select("*, workout:workouts(id,name,description,estimated_minutes)")
+    .eq("plan_id", userPlan.plan_id)
+    .order("week_number")
+    .order("day_number")) as unknown as { data: PlanWorkoutWithWorkout[] | null };
+  const { data: planLogs } = (await supabase.from("progress_logs").select("plan_workout_id, setting, completed_at").eq("user_plan_id", userPlan.id)) as unknown as { data: WeekLog[] | null };
+  const completedIds = new Set((planLogs ?? []).filter((l) => l.completed_at).map((l) => l.plan_workout_id));
+  const upNext = (planWorkouts ?? []).find((w) => w.workout && !completedIds.has(w.id));
+  const finished = (planWorkouts ?? []).length > 0 && !upNext;
 
   if (finished) {
     return (
@@ -110,22 +118,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   }
 
   const { data: myPosition } = profile.position_id ? await supabase.from("positions").select("name, slug").eq("id", profile.position_id).maybeSingle() : { data: null };
-  const weekNumber = effectiveWeekNumber(userPlan.started_at, userPlan.plan!.weeks);
-  const todayDayNumber = isoWeekday(new Date());
-
-  const { data: weekWorkouts } = (await supabase
-    .from("plan_workouts")
-    .select("*, workout:workouts(id,name,description,estimated_minutes)")
-    .eq("plan_id", userPlan.plan_id)
-    .eq("week_number", weekNumber)
-    .order("day_number")) as unknown as { data: PlanWorkoutWithWorkout[] | null };
-
-  const planWorkoutIds = (weekWorkouts ?? []).map((w) => w.id);
-  const { data: weekLogs } = planWorkoutIds.length
-    ? ((await supabase.from("progress_logs").select("plan_workout_id, setting, completed_at").eq("user_plan_id", userPlan.id).in("plan_workout_id", planWorkoutIds)) as unknown as { data: WeekLog[] | null })
-    : { data: [] as WeekLog[] };
-
-  const today = (weekWorkouts ?? []).find((w) => w.day_number === todayDayNumber);
+  const weekNumber = upNext?.week_number ?? 1;
+  const weekWorkouts = (planWorkouts ?? []).filter((w) => w.week_number === weekNumber);
+  const weekLogs = planLogs;
+  const today = upNext;
+  const todayDayNumber = today?.day_number ?? 1;
 
   const { data: todayExercises } = today?.workout
     ? ((await supabase
@@ -139,14 +136,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const assigned = assignModuleSessions((todayExercises ?? []).map((we) => ({ we, setting: (we.exercise?.setting ?? "either") as TrainingSetting })));
   const todaySessions = groupSessions(assigned.map((a) => ({ ...a, setting: a.session })));
   const logsFor = (planWorkoutId: string) => (weekLogs ?? []).filter((l) => l.plan_workout_id === planWorkoutId);
-  const sessionsOfEntry = (w: PlanWorkoutWithWorkout) => (w.id === today?.id ? todaySessions.map((s) => s.setting) : []);
-  const isDayDone = (w: PlanWorkoutWithWorkout) => {
-    if (w.id === today?.id) {
-      const s = todaySessions.map((x) => x.setting);
-      return s.length > 0 && sessionsDoneFor(logsFor(w.id), s).size === s.length;
-    }
-    return logsFor(w.id).some((l) => l.completed_at);
-  };
   const todayLogs = today ? logsFor(today.id) : [];
   const todayDoneSet = sessionsDoneFor(todayLogs, todaySessions.map((s) => s.setting));
   const todayAllDone = todaySessions.length > 0 && todayDoneSet.size === todaySessions.length;
@@ -182,7 +171,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <p className="text-label text-primary-text">
             {userPlan.plan?.name} · Week {weekNumber} of {userPlan.plan?.weeks}
           </p>
-          <h1 className="text-display mt-2">{today?.workout ? (today.title ?? today.workout.name) : "Rest day"}</h1>
+          <h1 className="text-display mt-2">{today?.workout ? (today.title ?? today.workout.name) : "No workouts yet"}</h1>
           {myPosition && (
             <p className="mt-3 flex items-center gap-2 text-body text-muted">
               <PositionIcon slug={myPosition.slug} name={myPosition.name} size={32} className="rounded-control" /> {myPosition.name}
@@ -196,40 +185,24 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         )}
       </div>
 
-      <div className="flex gap-1">
-        {WEEKDAY_SHORT.map((label, i) => {
-          const dayNumber = i + 1;
-          const entry = (weekWorkouts ?? []).find((w) => w.day_number === dayNumber);
-          const isToday = dayNumber === todayDayNumber;
-          const isDone = entry ? isDayDone(entry) : false;
-          const sess = entry ? sessionsOfEntry(entry) : [];
+      <ol className="flex gap-1" aria-label="Days this week">
+        {weekWorkouts.map((entry, i) => {
+          const isUp = entry.id === today?.id;
           return (
-            <div key={dayNumber} className={cn("relative flex flex-1 flex-col items-center gap-1 rounded-control border px-1 pb-3 pt-4", isToday ? "border-foreground bg-surface-raised" : "border-border bg-surface")}>
-              {isToday && <span className="absolute inset-x-0 top-0 h-[3px] bg-primary" />}
-              <span className="text-label text-foreground">{label}</span>
-              {isDone ? (
-                <CheckCircle2 size={18} className="text-primary-text" />
-              ) : sess.length > 0 ? (
-                <span className="flex gap-1">
-                  {sess.map((s) => (
-                    <SessionIcon key={s} session={s} size={14} />
-                  ))}
-                </span>
-              ) : entry?.workout ? (
-                <span className="h-2 w-2 bg-primary" />
-              ) : (
-                <span className="h-1.5 w-1.5 bg-border" />
-              )}
-            </div>
+            <li key={entry.id} aria-current={isUp ? "step" : undefined} className={cn("relative flex flex-1 flex-col items-center gap-1 rounded-control border px-1 pb-3 pt-4", isUp ? "border-foreground bg-surface-raised" : "border-border bg-surface")}>
+              {isUp && <span className="absolute inset-x-0 top-0 h-[3px] bg-primary" />}
+              <span className="text-label text-foreground">Day {i + 1}</span>
+              {completedIds.has(entry.id) && !isUp ? <CheckCircle2 size={18} className="text-primary-text" /> : <span className={cn("h-2 w-2", isUp ? "bg-primary" : "bg-border")} />}
+            </li>
           );
         })}
-      </div>
+      </ol>
 
       {!today?.workout ? (
         <div className="flex flex-col items-center gap-2 rounded-card border border-dashed border-border p-10 text-center">
           <RecoveryIcon size={40} className="text-muted" />
-          <p className="text-heading mt-1">Nothing scheduled today</p>
-          <p className="text-body text-muted">Recover, eat well, and come back tomorrow.</p>
+          <p className="text-heading mt-1">Nothing in this module yet</p>
+          <p className="text-body text-muted">Pick another one from the library.</p>
         </div>
       ) : (
         <div className="flex flex-col gap-section">

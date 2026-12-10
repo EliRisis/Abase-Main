@@ -1,159 +1,108 @@
-import { CalendarRange, Clock, RecoveryIcon } from "@/components/icons";
+import { CheckCircle2, ChevronLeft, ChevronRight, Clock } from "@/components/icons";
 import { PositionIcon } from "@/components/icons/app-icon";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { startProgramDayAction } from "../program/actions";
-import { EditDaysButton } from "@/components/program/edit-days-button";
+import { completeDayAction, nextDayAction, undoCompleteDayAction } from "./actions";
 import { ReadinessCard } from "@/components/program/readiness-card";
+import { DaySwipe } from "@/components/session/day-swipe";
 import { SessionCard } from "@/components/session/session-card";
 import type { ExerciseLine } from "@/components/session/session-exercises";
 import { TrackTabs } from "@/components/session/track-tabs";
-import { WeekStrip, type StripDay } from "@/components/session/week-strip";
 import { Badge } from "@/components/ui/badge";
+import { Callout } from "@/components/ui/callout";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { requireOnboardedProfile } from "@/lib/auth/require-profile";
-import { loadAthlete } from "@/lib/program/data";
-import { addDays, isoWeekdayOf, programDayDate, programPosition } from "@/lib/program/periodization";
-import type { Track } from "@/lib/program/assembler";
-import { defaultTrainingDays, monthDayLabel, sessionTitle, sundayOf, weekdayLabel, WEEK_STRIP_WEEKS } from "@/lib/program/schedule";
-import { equipmentFor, type Session } from "@/lib/program/sessions";
-import { dayTargets, loadRecentSessions, nearbyEvents, type DayExerciseRow } from "@/lib/program/service";
+import { adjustToday } from "@/lib/program/periodization";
+import { daysIn, pointerOf, sessionTitle, TRACKS, type Track } from "@/lib/program/schedule";
+import { equipmentFor } from "@/lib/program/sessions";
+import { dayTargets, loadReadyAthlete, loadRecentSessions, nearbyEvents, type DayExerciseRow } from "@/lib/program/service";
 import { evaluateReadiness, patternsFromCategory } from "@/lib/readiness";
 import { INTENSITY_LABEL, INTENSITY_VARIANT, PHASE_LABEL } from "@/lib/training";
 import type { Tables } from "@/lib/database.types";
-import { Callout } from "@/components/ui/callout";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Today" };
 
 type DayRow = Tables<"user_program_days"> & { user_program_day_exercises: DayExerciseRow[] };
 
-const fmtDate = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
-const isIsoDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
+const slugOfTrack = (t: Track) => (t === "field" ? "field" : "gym");
+const hrefFor = (t: Track, offset: number) => (offset === 0 ? `/today?t=${slugOfTrack(t)}` : `/today?t=${slugOfTrack(t)}&d=${offset}`);
 
-/** A chip on the strip picked a session for this day. The whole block lives on the Program tab. */
-export default async function TodayPage({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  const { date: dateParam } = await searchParams;
+/** One day per track: the one that is up now. Arrows and swipes look at neighbouring days without moving anything. */
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ t?: string; d?: string }> }) {
+  const { t: trackParam, d: offsetParam } = await searchParams;
   const { supabase, user } = await requireOnboardedProfile();
-  const athlete = await loadAthlete(supabase, user.id);
+  const athlete = await loadReadyAthlete(supabase, user.id);
   const program = athlete?.activeProgram ?? null;
   // no assembled program: Today is the module dashboard, as before
   if (!athlete || !program) redirect("/dashboard?view=module");
 
   const today = athlete.today;
-  const pos = programPosition(program.started_on, today, program.weeks);
+  const browsing: Track = trackParam === "gym" ? "weight_room" : "field";
+  const requested = Math.trunc(Number(offsetParam)) || 0;
 
-  if (pos.finished) {
-    return (
-      <div className="flex flex-col gap-page">
-        <h1 className="text-display">Today</h1>
-        <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-border p-10 text-center">
-          <CalendarRange size={32} className="text-primary-text" />
-          <p className="text-heading">You finished this {program.weeks}-week block</p>
-          <Link href="/program" className="text-label text-primary-text">
-            Start your next block on the Program tab →
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  // each track's days in order around its pointer, so "previous" and "next" cross cycle boundaries
+  const lists = await Promise.all(
+    TRACKS.map(async (track) => {
+      const p = pointerOf(program, track);
+      const { data } = await supabase
+        .from("user_program_days")
+        .select("id, week_number, day_number")
+        .eq("program_id", program.id)
+        .eq("setting", track)
+        .gte("week_number", p.cycle - 1)
+        .order("week_number")
+        .order("day_number");
+      const rows = data ?? [];
+      const current = rows.findIndex((r) => r.week_number === p.cycle && r.day_number === p.day);
+      const offset = track === browsing && current >= 0 ? Math.max(-current, Math.min(rows.length - 1 - current, requested)) : 0;
+      return { track, rows, current, offset, shown: current >= 0 ? rows[current + offset] : undefined };
+    }),
+  );
 
-  const blockEnd = addDays(program.started_on, program.weeks * 7 - 1);
-  const viewDate = dateParam && isIsoDate(dateParam) && dateParam >= today && dateParam <= blockEnd ? dateParam : today;
-  const viewWeek = Math.floor((Date.parse(`${viewDate}T00:00:00Z`) - Date.parse(`${program.started_on}T00:00:00Z`)) / 86_400_000 / 7) + 1;
-  const viewDayNumber = isoWeekdayOf(viewDate);
-
-  // The selected day = this program's week and weekday for the chosen date (same math as the Program tab)
-  const [{ data: viewRaw }, { data: allDays }, { data: positionRow }] = await Promise.all([
+  const ids = lists.map((l) => l.shown?.id).filter((x): x is string => !!x);
+  const [{ data: dayRaw }, { data: positionRow }, { data: logs }, { data: checkin }, recent] = await Promise.all([
     supabase
       .from("user_program_days")
       .select("*, user_program_day_exercises(*, exercise:exercises(slug, movement_pattern, prescription_mode, description, equipment))")
-      .eq("program_id", program.id)
-      .eq("week_number", viewWeek)
-      .eq("day_number", viewDayNumber),
-    supabase.from("user_program_days").select("id, week_number, day_number, setting, title").eq("program_id", program.id).gte("week_number", pos.week),
+      .in("id", ids),
     program.position_id ? supabase.from("positions").select("name, slug").eq("id", program.position_id).maybeSingle() : Promise.resolve({ data: null }),
-  ]);
-  const viewDays = ((viewRaw ?? []) as unknown as DayRow[]).map((d) => ({
-    ...d,
-    user_program_day_exercises: [...(d.user_program_day_exercises ?? [])].sort((a, b) => a.order_index - b.order_index),
-  }));
-  const dayFor = (t: Track) => viewDays.find((d) => d.setting === t) ?? null;
-  const trainingDays = (program.training_days ?? defaultTrainingDays(program.days_per_week ?? 4)) as number[];
-
-  const withDates = (allDays ?? []).map((d) => ({ ...d, date: programDayDate(program.started_on, d.week_number, d.day_number) }));
-  const nextFor = (t: Track) =>
-    withDates
-      .filter((d) => d.setting === t && d.date > today)
-      .sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
-
-  const blockDayIds = withDates.map((d) => d.id);
-  const [{ data: logs }, { data: checkin }, recent] = await Promise.all([
-    blockDayIds.length ? supabase.from("progress_logs").select("program_day_id, completed_at").eq("user_id", user.id).in("program_day_id", blockDayIds) : Promise.resolve({ data: [] as { program_day_id: string | null; completed_at: string | null }[] }),
+    supabase.from("progress_logs").select("program_day_id, completed_at").eq("user_id", user.id).in("program_day_id", ids),
     supabase.from("readiness_checkins").select("score").eq("user_id", user.id).eq("checkin_date", today).maybeSingle(),
     loadRecentSessions(supabase, user.id, athlete),
   ]);
-  const logsOf = (id: string) => (logs ?? []).filter((l) => l.program_day_id === id);
-  const doneId = (id: string) => logsOf(id).some((l) => l.completed_at);
-  const targetsByDay = new Map(await Promise.all(viewDays.map(async (d) => [d.id, await dayTargets(supabase, user.id, d.user_program_day_exercises, today)] as const)));
-
-  const stripStart = sundayOf(today);
-  const stripEnd = addDays(stripStart, WEEK_STRIP_WEEKS * 7 - 1);
+  const days = ((dayRaw ?? []) as unknown as DayRow[]).map((d) => ({
+    ...d,
+    user_program_day_exercises: [...(d.user_program_day_exercises ?? [])].sort((a, b) => a.order_index - b.order_index),
+  }));
+  const targetsByDay = new Map(await Promise.all(days.map(async (d) => [d.id, await dayTargets(supabase, user.id, d.user_program_day_exercises, today)] as const)));
+  // games, practices and a close target date shape whichever day is up
+  const adj = adjustToday(today, athlete.events, athlete.phase, athlete.target);
 
   const panel = (track: Track) => {
-    const trackRows = withDates.filter((d) => d.setting === track && d.date >= today);
-    const stripDays: StripDay[] = [];
-    for (let date = stripStart; date <= stripEnd; date = addDays(date, 1)) {
-      if (date < today) {
-        stripDays.push({ date, sessions: [], done: false, game: false, practice: false });
-        continue;
-      }
-      const here = trackRows.filter((d) => d.date === date);
-      const events = athlete.events.filter((e) => e.date === date);
-      stripDays.push({
-        date,
-        sessions: here.map(() => (track === "field" ? ("field" as Session) : ("weight_room" as Session))),
-        done: here.length > 0 && here.every((d) => doneId(d.id)),
-        game: events.some((e) => e.type === "game"),
-        practice: events.some((e) => e.type === "practice"),
-        href: `/today?date=${date}#${track}`,
-      });
-    }
+    const list = lists.find((l) => l.track === track)!;
+    const day = days.find((d) => d.id === list.shown?.id);
+    if (!day) return <p className="py-6 text-center text-body text-muted">No {slugOfTrack(track)} days yet. Rebuild your program on the Program tab.</p>;
 
-    const day = dayFor(track);
-    const stripAndHeader = (
-      <div id={track}>
-        <WeekStrip days={stripDays} today={today} selected={viewDate} editDays={<EditDaysButton key="edit-days" trainingDays={trainingDays} />} />
-      </div>
-    );
+    const pointer = pointerOf(program, track);
+    const count = daysIn(program, track);
+    const isCurrent = list.offset === 0;
+    const completed = isCurrent && pointer.doneOn !== null;
+    const prev = list.current + list.offset > 0 ? hrefFor(track, list.offset - 1) : null;
+    const next = list.current + list.offset < list.rows.length - 1 ? hrefFor(track, list.offset + 1) : null;
+    const focus = sessionTitle(day.title);
 
-    if (!day) {
-      const nx = nextFor(track);
-      return (
-        <div className="flex flex-col gap-section">
-          {stripAndHeader}
-          <div className="flex flex-col items-center gap-2 rounded-card border border-dashed border-border p-10 text-center">
-            <RecoveryIcon size={36} className="text-muted" />
-            <p className="text-heading mt-1">Rest day</p>
-            <p className="text-body text-muted">
-              {nx ? (
-                <>
-                  Next {track === "field" ? "field / court" : "gym"} session: {fmtDate(nx.date)} · {sessionTitle(nx.title)}
-                </>
-              ) : (
-                "No more sessions in this track for this block."
-              )}
-            </p>
-          </div>
-        </div>
-      );
-    }
     const targets = targetsByDay.get(day.id)!;
+    const lighten = isCurrent && !completed && adj.volumeMul < 1;
+    const setsFor = (r: DayExerciseRow) => (lighten && r.block !== "warmup" ? Math.max(1, Math.round(r.sets * adj.volumeMul)) : r.sets);
     const lines: ExerciseLine[] = day.user_program_day_exercises.map((r) => {
       const t = r.exercise_id ? targets.get(r.exercise_id) : undefined;
       return {
         id: r.id,
         name: r.exercise_name,
         block: r.block,
-        sets: r.sets,
+        sets: setsFor(r),
         reps: r.reps,
         restSeconds: r.rest_seconds,
         targetWeight: t?.weight ?? (r.target_weight != null ? Number(r.target_weight) : null),
@@ -163,12 +112,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         loadReason: t && t.action !== "start" ? t.reason : null,
       };
     });
-    const dl = logsOf(day.id);
-    const done = dl.some((l) => l.completed_at);
-    const started = dl.length > 0;
-    const isToday = viewDate === today;
+    const started = (logs ?? []).some((l) => l.program_day_id === day.id && !l.completed_at);
     const advisory =
-      isToday && !done && !started
+      isCurrent && !completed && !started
         ? evaluateReadiness({
             today: { intensity: day.intensity, patterns: day.patterns.length ? day.patterns : patternsFromCategory(day.category) },
             recent,
@@ -179,37 +125,31 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     const changes = day.user_program_day_exercises
       .map((r) => ({ name: r.exercise_name, t: r.exercise_id ? targets.get(r.exercise_id) : undefined }))
       .filter((x) => x.t && (x.t.action === "increase" || x.t.action === "reduce"));
-    return (
+
+    const content = (
       <div className="flex flex-col gap-section">
-        {stripAndHeader}
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={INTENSITY_VARIANT[day.intensity]}>{INTENSITY_LABEL[day.intensity]}</Badge>
-            {day.volume_pct < 100 && <Badge>{day.volume_pct}% volume</Badge>}
-            {day.deload && <Badge variant="success">Deload</Badge>}
-            {day.est_minutes && (
-              <span className="inline-flex items-center gap-1 text-caption text-muted">
-                <Clock size={13} /> ~{day.est_minutes} min
-              </span>
-            )}
-          </div>
-          <h2 className="text-title mt-3">
-            {isToday ? "Today" : viewDate === addDays(today, 1) ? "Tomorrow" : fmtDate(viewDate)} · {sessionTitle(day.title)}
-          </h2>
-          {day.note && <p className="mt-1 text-caption text-muted">{day.note}</p>}
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant={INTENSITY_VARIANT[day.intensity]}>{INTENSITY_LABEL[day.intensity]}</Badge>
+          {day.volume_pct < 100 && <Badge>{day.volume_pct}% volume</Badge>}
+          {day.deload && <Badge variant="success">Lighter cycle</Badge>}
+          {day.est_minutes && (
+            <span className="inline-flex items-center gap-1 text-caption text-muted">
+              <Clock size={13} /> ~{day.est_minutes} min
+            </span>
+          )}
         </div>
-        {day.why_note && (
-          <Callout label="Why this matters">{day.why_note}</Callout>
-        )}
-        {isToday && (
+        {day.note && <p className="text-caption text-muted">{day.note}</p>}
+        {lighten && <Callout label="Today is lighter">{adj.reasons.join(" ")}</Callout>}
+        {day.why_note && <Callout label="Why this matters">{day.why_note}</Callout>}
+        {advisory && (
           <ReadinessCard
             showCheckin={false}
             alreadyCheckedIn={null}
-            advisory={advisory ? { flagged: advisory.flagged, reasons: advisory.reasons, suggestion: advisory.suggestion, includesSupplemental: advisory.includesSupplemental } : null}
-            todayDayId={!started && !done ? day.id : null}
+            advisory={{ flagged: advisory.flagged, reasons: advisory.reasons, suggestion: advisory.suggestion, includesSupplemental: advisory.includesSupplemental }}
+            todayDayId={day.id}
           />
         )}
-        {changes.length > 0 && (
+        {isCurrent && !completed && changes.length > 0 && (
           <ul className="surface-card flex flex-col gap-1 p-card-sm text-body">
             {changes.map((w) => (
               <li key={w.name}>
@@ -224,35 +164,105 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           minutes={day.est_minutes}
           equipment={equipmentFor(day.user_program_day_exercises.map((r) => ({ equipment: r.exercise?.equipment ?? null })))}
           positionSlug={positionRow?.slug}
-          status={done ? "done" : started ? "started" : "todo"}
-          action={startProgramDayAction.bind(null, day.id)}
+          status={started ? "started" : "todo"}
+          action={isCurrent && !completed ? startProgramDayAction.bind(null, day.id) : undefined}
           startLabel={started ? "Continue session" : "Start session"}
         />
+        {isCurrent && !completed && (
+          <form action={completeDayAction.bind(null, track)}>
+            <SubmitButton size="lg" variant="outline" className="w-full">
+              Workout completed
+            </SubmitButton>
+          </form>
+        )}
       </div>
+    );
+
+    return (
+      <DaySwipe prev={prev} next={next}>
+        <div className="flex flex-col gap-section">
+          <div className="flex items-center justify-between gap-2">
+            <DayArrow href={prev} label="Previous day">
+              <ChevronLeft size={18} />
+            </DayArrow>
+            <div className="min-w-0 text-center">
+              <p className="text-label text-muted">
+                Day {day.day_number} of {count}
+              </p>
+              <h2 className="text-title">
+                {isCurrent ? "Today: " : list.offset < 0 ? "Earlier: " : "Coming up: "}
+                {focus}
+              </h2>
+            </div>
+            <DayArrow href={next} label="Next day">
+              <ChevronRight size={18} />
+            </DayArrow>
+          </div>
+          {!isCurrent && (
+            <Link href={hrefFor(track, 0)} scroll={false} className="flex min-h-11 items-center justify-center text-label text-primary-text">
+              Preview only. Back to today
+            </Link>
+          )}
+          {completed ? (
+            <div className="relative">
+              <div aria-hidden inert className="pointer-events-none max-h-[70dvh] select-none overflow-hidden blur-md">
+                {content}
+              </div>
+              <div className="absolute inset-0 flex items-start justify-center pt-12">
+                <div className="surface-card flex w-full max-w-xs flex-col items-center gap-3 p-card text-center" role="status">
+                  <CheckCircle2 size={40} className="text-primary-text" />
+                  <p className="text-title">Workout completed</p>
+                  <p className="text-body text-muted">Your next workout shows up tomorrow.</p>
+                  <form action={nextDayAction.bind(null, track)} className="w-full">
+                    <SubmitButton size="lg" className="w-full">
+                      Go to next day
+                    </SubmitButton>
+                  </form>
+                  <form action={undoCompleteDayAction.bind(null, track)}>
+                    <SubmitButton size="sm" variant="ghost">
+                      Undo
+                    </SubmitButton>
+                  </form>
+                </div>
+              </div>
+            </div>
+          ) : (
+            content
+          )}
+        </div>
+      </DaySwipe>
     );
   };
 
-  const defaultTrack: Track = dayFor("weight_room") ? "weight_room" : dayFor("field") ? "field" : "weight_room";
+  // open the gym unless the athlete is looking at the field, or only the field is still to do
+  const defaultTrack: Track = trackParam === "gym" ? "weight_room" : trackParam === "field" || (program.gym_done_on && !program.field_done_on) ? "field" : "weight_room";
 
   return (
     <div className="flex flex-col gap-page">
       <div>
-        <p className="text-label text-primary-text">
-          {monthDayLabel(viewDate)} · {PHASE_LABEL[program.phase]}
-        </p>
+        <p className="text-label text-primary-text">{PHASE_LABEL[program.phase]}</p>
         <div className="mt-2 flex items-center gap-3">
-          <h1 className="text-display">{weekdayLabel(viewDate)}</h1>
+          <h1 className="text-display">Today</h1>
           {positionRow && <PositionIcon slug={positionRow.slug} name={positionRow.name} size={48} className="rounded-card" />}
         </div>
       </div>
 
-      {viewDate === today && <ReadinessCard alreadyCheckedIn={checkin ? { score: checkin.score } : null} advisory={null} todayDayId={null} />}
+      <ReadinessCard alreadyCheckedIn={checkin ? { score: checkin.score } : null} advisory={null} todayDayId={null} />
 
       <TrackTabs defaultTrack={defaultTrack} field={panel("field")} gym={panel("weight_room")} />
-
-      <Link href="/program" className="flex min-h-11 items-center justify-center text-center text-label text-primary-text">
-        See the whole block on the Program tab →
-      </Link>
     </div>
+  );
+}
+
+function DayArrow({ href, label, children }: { href: string | null; label: string; children: React.ReactNode }) {
+  const cls = "flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-border";
+  return href ? (
+    <Link href={href} scroll={false} aria-label={label} className={cn(cls, "hover:bg-surface")}>
+      {children}
+    </Link>
+  ) : (
+    <span aria-hidden className={cn(cls, "opacity-30")}>
+      {children}
+    </span>
   );
 }

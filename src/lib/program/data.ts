@@ -7,6 +7,7 @@ import { ATTRIBUTES, emptyVector, vectorFromRow, type Attribute, type AttributeV
 import type { AssembleInput, ExerciseInput, PhaseConfig } from "./assembler";
 import type { CalendarEvent } from "./periodization";
 import { addDays, todayISO } from "./periodization";
+import { daysIn, isDue, nextPointer, pointerColumns, pointerOf, TRACKS, type Pointer, type Track } from "./schedule";
 import { computeAdaptations, type FeedbackPoint, type Lightening } from "./adapt";
 import { detectPlateaus, plateauAttributes, type MetricSeries, type Plateau } from "./plateau";
 import type { RolePrescription } from "./prescription";
@@ -24,7 +25,7 @@ export async function loadContent(supabase: Client): Promise<Content> {
     supabase
       .from("exercises")
       .select(
-        "id, name, slug, attr_speed, attr_strength, attr_power, attr_agility, attr_coordination, attr_conditioning, attr_mobility, movement_pattern, prescription_mode, loaded_areas, equipment_tier, min_level, setting, exercise_positions(position_id), exercise_role_prescriptions(role, sets, reps, load_pct, tempo)",
+        "id, name, slug, attr_speed, attr_strength, attr_power, attr_agility, attr_coordination, attr_conditioning, attr_mobility, movement_pattern, prescription_mode, loaded_areas, equipment_tier, min_level, setting, muscle_groups, exercise_positions(position_id), exercise_role_prescriptions(role, sets, reps, load_pct, tempo)",
       )
       .order("name"),
     supabase.from("phase_attribute_modifiers").select("phase, attribute, modifier"),
@@ -49,6 +50,7 @@ export async function loadContent(supabase: Client): Promise<Content> {
       setting: row.setting === "recovery" ? "either" : row.setting,
       tier: row.equipment_tier,
       minLevel: row.min_level,
+      muscles: row.muscle_groups ?? [],
       rolePrescriptions: rp,
     };
   });
@@ -138,19 +140,42 @@ export interface AthleteState {
   secondaryPositionId: string | null;
   /** Saved defaults that prefill the build screen. */
   equipmentAccess: EquipmentAccess | null;
-  daysPerWeek: number | null;
-  /** Which weekdays the athlete trains (ISO weekdays, 1=Mon..7=Sun). null = not chosen yet. */
-  trainingDays: number[] | null;
+  gymDays: number | null;
+  fieldDays: number | null;
   sessionMinutes: number | null;
   /** Newest first. */
   feedback: FeedbackPoint[];
   checkins: { date: string; score: number }[];
 }
 
+/**
+ * A day marked completed on an earlier date gives way to the next one. The update only matches the pointer it
+ * was computed from, so two requests at once can't skip a day.
+ */
+async function advanceDueDays(supabase: Client, prog: Tables<"user_programs">, today: string): Promise<Tables<"user_programs">> {
+  let current = prog;
+  for (const track of TRACKS) {
+    const p = pointerOf(current, track);
+    if (!current.gym_days || !isDue(p, today)) continue;
+    current = (await movePointer(supabase, current, track, nextPointer(p, daysIn(current, track)))) ?? current;
+  }
+  return current;
+}
+
+/** Write a track's pointer, but only if it is still where `prog` says it is. */
+export async function movePointer(supabase: Client, prog: Tables<"user_programs">, track: Track, to: Pointer): Promise<Tables<"user_programs"> | null> {
+  const from = pointerOf(prog, track);
+  const col = track === "field" ? (["field_cycle", "field_day", "field_done_on"] as const) : (["gym_cycle", "gym_day", "gym_done_on"] as const);
+  let query = supabase.from("user_programs").update(pointerColumns(track, to)).eq("id", prog.id).eq(col[0], from.cycle).eq(col[1], from.day);
+  query = from.doneOn === null ? query.is(col[2], null) : query.eq(col[2], from.doneOn);
+  const { data } = await query.select("*").maybeSingle();
+  return data ?? null;
+}
+
 export async function loadAthlete(supabase: Client, userId: string, now: Date = new Date()): Promise<AthleteState | null> {
   const { data: profile } = await supabase
     .from("profiles")
-    .select("position_id, secondary_position_id, equipment_access, days_per_week, training_days, session_minutes, training_phase, level, timezone, target_date, target_event")
+    .select("position_id, secondary_position_id, equipment_access, gym_days, field_days, session_minutes, training_phase, level, timezone, target_date, target_event")
     .eq("id", userId)
     .maybeSingle();
   if (!profile) return null;
@@ -182,11 +207,11 @@ export async function loadAthlete(supabase: Client, userId: string, now: Date = 
     events: (evs ?? []).map((e) => ({ id: e.id, date: e.event_date, type: e.event_type, note: e.note })),
     plateaus,
     plateauAttributes: plateauAttributes(plateaus),
-    activeProgram: prog ?? null,
+    activeProgram: prog ? await advanceDueDays(supabase, prog, today) : null,
     secondaryPositionId: profile.secondary_position_id,
     equipmentAccess: profile.equipment_access,
-    daysPerWeek: profile.days_per_week,
-    trainingDays: profile.training_days,
+    gymDays: profile.gym_days,
+    fieldDays: profile.field_days,
     sessionMinutes: profile.session_minutes,
     feedback: (fbRows ?? []).map((f) => ({ date: todayISO(profile.timezone, new Date(f.completed_at!)), value: f.feedback! })),
     checkins: (ckRows ?? []).map((c) => ({ date: c.checkin_date, score: c.score })),
@@ -196,19 +221,14 @@ export async function loadAthlete(supabase: Client, userId: string, now: Date = 
 export interface BuildOptions {
   phase?: TrainingPhase;
   emphasis?: Attribute[];
-  sessionsPerWeek?: number;
   startDate: string;
-  fromDate?: string;
   weeks?: number;
   deloadCarry?: number;
-  newProgram?: boolean;
   fixed?: AssembleInput["fixed"];
   variation?: number;
   secondaryPositionId?: string | null;
   equipmentAccess?: EquipmentAccess | null;
-  maxSessions?: number | null;
-  /** Which weekdays to build sessions on; falls back to a default spread for `maxSessions`. */
-  trainingDays?: number[] | null;
+  days?: AssembleInput["days"];
   sessionMinutes?: number | null;
   level?: ExperienceLevel | null;
   /** Explicit lightening; undefined = derive from the athlete's recent feedback and check-ins. */
@@ -232,18 +252,14 @@ export function buildAssembleInput(content: Content, position: PositionInfo, ath
     events: athlete.events.map((e) => ({ date: e.date, type: e.type })),
     notes: position.notes,
     startDate: opts.startDate,
-    fromDate: opts.fromDate,
     target: athlete.target,
     weeks: opts.weeks,
-    sessionsPerWeek: opts.sessionsPerWeek,
     deloadCarry: opts.deloadCarry,
     variation: (opts.variation ?? 0) + athlete.plateauAttributes.length,
     fixed: opts.fixed,
-    newProgram: opts.newProgram,
     secondaryPositionId: opts.secondaryPositionId ?? null,
     equipmentAccess: opts.equipmentAccess ?? null,
-    maxSessions: opts.maxSessions ?? null,
-    trainingDays: opts.trainingDays ?? null,
+    days: opts.days,
     sessionMinutes: opts.sessionMinutes ?? null,
     lighten: opts.lighten !== undefined ? opts.lighten : computeAdaptations({ feedback: athlete.feedback, checkins: athlete.checkins, today: athlete.today }).lighten,
   };

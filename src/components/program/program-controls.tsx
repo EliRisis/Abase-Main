@@ -7,7 +7,7 @@ import dynamic from "next/dynamic";
 import type { CurrentBlock } from "@/components/program/new-block";
 import type { BuildDefaults, PositionOption } from "@/components/program/program-fields";
 import { Button } from "@/components/ui/button";
-import { defaultTrainingDays } from "@/lib/program/schedule";
+import { DEFAULT_FIELD_DAYS, DEFAULT_GYM_DAYS } from "@/lib/program/schedule";
 import type { TrainingAttribute, TrainingPhase } from "@/lib/database.types";
 
 // Both forms open on demand (closed on first paint), so their position pickers (Radix Select,
@@ -37,19 +37,17 @@ export function ProgramControls({
   summary: string;
   archivedCount: number;
 }) {
-  const [mode, setMode] = useState<"adjust" | "block" | null>(current.finished ? "block" : null);
-  const close = useCallback(() => setMode(current.finished ? "block" : null), [current.finished]);
+  const [mode, setMode] = useState<"adjust" | "block" | null>(null);
+  const close = useCallback(() => setMode(null), []);
 
   return (
     <div className="flex flex-col gap-section">
       <div className="surface-card flex flex-wrap items-center justify-between gap-3 px-card-sm py-3">
         <p className="min-w-0 text-body text-muted">{summary}</p>
         <div className="flex flex-wrap items-center gap-2">
-          {!current.finished && (
-            <Button variant={mode === "adjust" ? "primary" : "outline"} size="sm" onClick={() => setMode(mode === "adjust" ? null : "adjust")}>
-              <SlidersHorizontal size={14} /> Adjust program
-            </Button>
-          )}
+          <Button variant={mode === "adjust" ? "primary" : "outline"} size="sm" onClick={() => setMode(mode === "adjust" ? null : "adjust")}>
+            <SlidersHorizontal size={14} /> Adjust program
+          </Button>
           <Button variant={mode === "block" ? "primary" : "outline"} size="sm" onClick={() => setMode(mode === "block" ? null : "block")}>
             <Calendar size={14} /> New training block
           </Button>
@@ -59,11 +57,11 @@ export function ProgramControls({
       {mode === "adjust" && (
         <AdjustProgram
           positions={positions}
-          initial={{ positionId: defaults.positionId ?? positions[0]?.id ?? "", secondaryId: defaults.secondaryPositionId, phase, focus, trainingDays: defaults.trainingDays ?? defaultTrainingDays(defaults.daysPerWeek ?? 4) }}
+          initial={{ positionId: defaults.positionId ?? positions[0]?.id ?? "", secondaryId: defaults.secondaryPositionId, phase, focus, gymDays: defaults.gymDays ?? DEFAULT_GYM_DAYS, fieldDays: defaults.fieldDays ?? DEFAULT_FIELD_DAYS }}
           onDone={close}
         />
       )}
-      {mode === "block" && <NewBlockForm positions={positions} defaults={defaults} currentPhase={phase} initialFocus={focus} current={current} onCancel={current.finished ? undefined : close} />}
+      {mode === "block" && <NewBlockForm positions={positions} defaults={defaults} currentPhase={phase} initialFocus={focus} current={current} onCancel={close} />}
 
       {archivedCount > 0 && (
         <Link href="/program/history" className="text-label text-muted hover:text-foreground">

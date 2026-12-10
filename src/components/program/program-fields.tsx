@@ -17,8 +17,8 @@ export interface BuildDefaults {
   secondaryPositionId: string | null;
   level: ExperienceLevel | null;
   equipmentAccess: EquipmentAccess | null;
-  daysPerWeek: number | null;
-  trainingDays: number[] | null;
+  gymDays: number | null;
+  fieldDays: number | null;
   sessionMinutes: number | null;
 }
 

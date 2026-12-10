@@ -14,11 +14,6 @@ export function addDays(iso: string, n: number): string {
 export function diffDays(a: string, b: string): number {
   return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 }
-/** ISO weekday: Monday = 1 ... Sunday = 7. */
-export function isoWeekdayOf(iso: string): number {
-  const d = new Date(`${iso}T00:00:00Z`).getUTCDay();
-  return d === 0 ? 7 : d;
-}
 /** The athlete's calendar date "today" in their timezone (UTC when unknown). */
 export function todayISO(timezone?: string | null, now: Date = new Date()): string {
   if (timezone) {
@@ -29,31 +24,6 @@ export function todayISO(timezone?: string | null, now: Date = new Date()): stri
     }
   }
   return now.toISOString().slice(0, 10);
-}
-
-/**
- * A program's week w covers the 7 days starting at `start + (w-1)*7`. Inside a week
- * days are addressed by ISO weekday (1-7) so the schedule reads "Mon, Wed, Fri" whatever
- * day the athlete started on.
- */
-export function offsetOf(start: string, dayNumber: number): number {
-  return (dayNumber - isoWeekdayOf(start) + 7) % 7;
-}
-export function dayNumberOf(start: string, offset: number): number {
-  return ((isoWeekdayOf(start) - 1 + offset) % 7) + 1;
-}
-export function programDayDate(start: string, week: number, dayNumber: number): string {
-  return addDays(start, (week - 1) * 7 + offsetOf(start, dayNumber));
-}
-export function programPosition(start: string, today: string, weeks: number) {
-  const elapsed = diffDays(start, today);
-  const week = Math.floor(Math.max(elapsed, 0) / 7) + 1;
-  return {
-    notStarted: elapsed < 0,
-    finished: week > weeks,
-    week: Math.min(week, weeks),
-    dayNumber: isoWeekdayOf(today),
-  };
 }
 
 // ------------------------------------------------------------------ weeks
@@ -203,6 +173,17 @@ const RANK: Record<IntensityLevel, number> = { low: 1, moderate: 2, high: 3 };
 const tighter = (a: IntensityLevel | null, b: IntensityLevel | null): IntensityLevel | null =>
   a === null ? b : b === null ? a : RANK[a] <= RANK[b] ? a : b;
 
+/** What the calendar does to whichever training day is up today: games, practices and the last week before a target date. */
+export function adjustToday(today: string, events: CalendarEvent[], phase: TrainingPhase, target: { date: string; event?: string | null } | null): DayAdjust {
+  const adj = adjustForEvents(today, events, phase);
+  const left = target ? diffDays(today, target.date) : null;
+  if (left !== null && left >= 0 && left <= 7) {
+    adj.volumeMul = Math.min(adj.volumeMul, 0.55);
+    adj.reasons.push(`${left === 0 ? "Today is" : `${left} day${left === 1 ? "" : "s"} to`} ${target!.event?.trim() || "your target date"}: short and sharp.`);
+  }
+  return adj;
+}
+
 export function adjustForEvents(date: string, events: CalendarEvent[], phase: TrainingPhase): DayAdjust {
   const adj: DayAdjust = { blocked: false, volumeMul: 1, intensityCap: null, hardPenalty: 0, reasons: [] };
   if (!eventsMatter(phase) || events.length === 0) return adj;
@@ -211,7 +192,8 @@ export function adjustForEvents(date: string, events: CalendarEvent[], phase: Tr
 
   if (on(0, "game")) {
     adj.blocked = true;
-    adj.reasons.push("Game day: no training.");
+    adj.volumeMul = 0.4;
+    adj.reasons.push("Game day: skip this, or keep it very light.");
     return adj;
   }
   if (on(0, "practice")) {

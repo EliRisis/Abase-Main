@@ -14,7 +14,7 @@ export default async function ProgramHistoryPage() {
   const { supabase, user } = await requireOnboardedProfile();
 
   const [{ data: programs }, { data: positions }] = await Promise.all([
-    supabase.from("user_programs").select("id, phase, weeks, started_on, archived_at, created_at, position_id, secondary_position_id, level, days_per_week").eq("user_id", user.id).eq("status", "archived").order("created_at", { ascending: false }),
+    supabase.from("user_programs").select("id, phase, weeks, started_on, archived_at, created_at, position_id, secondary_position_id, level, gym_days, field_days").eq("user_id", user.id).eq("status", "archived").order("created_at", { ascending: false }),
     supabase.from("positions").select("id, name, slug"),
   ]);
   const posName = new Map((positions ?? []).map((p) => [p.id, p.name]));
@@ -57,7 +57,7 @@ export default async function ProgramHistoryPage() {
                     {p.secondary_position_id ? ` + ${posName.get(p.secondary_position_id)}` : ""} · {PHASE_LABEL[p.phase]}
                   </p>
                   <p className="mt-1 text-caption text-muted">
-                    {fmt(p.started_on)} to {fmt(p.archived_at ?? p.created_at)} · {p.weeks} weeks planned{p.days_per_week ? ` · ${p.days_per_week} days` : ""}
+                    {fmt(p.started_on)} to {fmt(p.archived_at ?? p.created_at)} · {p.weeks} cycles planned{p.gym_days ? ` · ${p.gym_days} gym, ${p.field_days} field days` : ""}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">

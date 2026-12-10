@@ -9,7 +9,7 @@ import { SeasonPicker } from "@/components/program/season-picker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
-import { defaultTrainingDays } from "@/lib/program/schedule";
+import { DEFAULT_FIELD_DAYS, DEFAULT_GYM_DAYS } from "@/lib/program/schedule";
 import { EQUIPMENT, EQUIPMENT_HINT, EQUIPMENT_LABEL, LEVELS, LEVEL_LABEL, PHASE_LABEL, SESSION_MINUTE_OPTIONS } from "@/lib/training";
 import type { EquipmentAccess, ExperienceLevel, TrainingAttribute, TrainingPhase } from "@/lib/database.types";
 
@@ -17,9 +17,7 @@ const initialState: ActionResult = {};
 
 export interface CurrentBlock {
   phase: TrainingPhase;
-  week: number;
-  weeks: number;
-  finished: boolean;
+  cycle: number;
 }
 
 /**
@@ -53,8 +51,9 @@ export function NewBlockForm({
   const [secondaryId, setSecondaryId] = useState<string | null>(defaults.secondaryPositionId);
   const [level, setLevel] = useState<ExperienceLevel>(defaults.level ?? "intermediate");
   const [equipment, setEquipment] = useState<EquipmentAccess>(defaults.equipmentAccess ?? "full_gym");
-  const [trainingDays, setTrainingDays] = useState<number[]>(defaults.trainingDays ?? defaultTrainingDays(defaults.daysPerWeek ?? 4));
-  const [minutes, setMinutes] = useState<number>(defaults.sessionMinutes ?? 60);
+  const [gymDays, setGymDays] = useState(defaults.gymDays ?? DEFAULT_GYM_DAYS);
+  const [fieldDays, setFieldDays] = useState(defaults.fieldDays ?? DEFAULT_FIELD_DAYS);
+  const [minutes, setMinutes] = useState<number>(defaults.sessionMinutes && defaults.sessionMinutes <= 45 ? defaults.sessionMinutes : 0);
   const [clientError, setClientError] = useState<string | null>(null);
 
   function check(): string | null {
@@ -88,7 +87,7 @@ export function NewBlockForm({
           <p className="mt-1 text-caption text-muted">
             {current
               ? "A full rebuild from today. Your current program is archived, not deleted, and stays under History. Your logged weights carry over."
-              : "A weekly plan built around what your position needs, split into weight-room, field and recovery sessions."}
+              : "A plan built around what your position needs, split into weight-room, field and recovery sessions."}
           </p>
         </div>
 
@@ -107,10 +106,9 @@ export function NewBlockForm({
           <div className="sm:col-span-2">
             <Segmented label="Equipment" value={equipment} onChange={setEquipment} options={EQUIPMENT.map((e) => ({ value: e, label: EQUIPMENT_LABEL[e], hint: EQUIPMENT_HINT[e] }))} />
           </div>
-          <Segmented label="Typical session length" value={minutes} onChange={setMinutes} options={SESSION_MINUTE_OPTIONS.map((m) => ({ value: m, label: `${m} min` }))} />
+          <Segmented label="Typical session length" value={minutes} onChange={setMinutes} options={SESSION_MINUTE_OPTIONS.map((m) => ({ value: m, label: m ? `${m} min` : "Full" }))} />
         </div>
-        <DaysPerWeek value={trainingDays} onChange={setTrainingDays} keep={defaults.trainingDays ?? undefined} />
-        <p className="-mt-2 text-caption text-muted">{EQUIPMENT_HINT[equipment]}. Gym gets one session per training day; field is its own schedule.</p>
+        <DaysPerWeek gym={gymDays} field={fieldDays} onGym={setGymDays} onField={setFieldDays} />
         <input type="hidden" name="level" value={level} />
         <input type="hidden" name="equipmentAccess" value={equipment} />
         <input type="hidden" name="sessionMinutes" value={minutes} />
@@ -146,7 +144,7 @@ export function NewBlockForm({
                 <DialogDescription asChild>
                   <div className="flex flex-col gap-2 text-body text-muted">
                     <p>
-                      Your current program ({PHASE_LABEL[current.phase]}, {current.finished ? `all ${current.weeks} weeks` : `week ${current.week} of ${current.weeks}`}) will be <strong className="text-foreground">archived, not deleted</strong>.
+                      Your current program ({PHASE_LABEL[current.phase]}, cycle {current.cycle}) will be <strong className="text-foreground">archived, not deleted</strong>.
                     </p>
                     <ul className="list-disc pl-5">
                       <li>It stays under History with every session you logged.</li>

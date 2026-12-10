@@ -65,8 +65,6 @@ export const INTENSITY_VARIANT: Record<IntensityLevel, "success" | "warning" | "
   high: "danger",
 };
 
-export const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-export const WEEKDAY_SHORT_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 // ---------------------------------------------------------------------------
 // Attribute taxonomy (smart matching). Fixed vocabulary - never free text.
@@ -233,4 +231,5 @@ export const EQUIPMENT_HINT: Record<EquipmentAccess, string> = {
 };
 
 export const DAY_OPTIONS = [2, 3, 4, 5, 6] as const;
-export const SESSION_MINUTE_OPTIONS = [30, 45, 60, 90] as const;
+/** 0 = full length. */
+export const SESSION_MINUTE_OPTIONS = [30, 45, 0] as const;

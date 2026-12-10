@@ -128,6 +128,7 @@ export const ArrowDown = make("ArrowDown", <path d="M12 4v16M5 13l7 7 7-7" />);
 export const ArrowLeft = make("ArrowLeft", <path d="M20 12H4M11 5l-7 7 7 7" />);
 export const ArrowRight = make("ArrowRight", <path d="M4 12h16M13 5l7 7-7 7" />);
 export const ChevronRight = make("ChevronRight", <path d="M9 4l8 8-8 8" />);
+export const ChevronLeft = make("ChevronLeft", <path d="M15 4l-8 8 8 8" />);
 export const ChevronDown = make("ChevronDown", <path d="M4 9l8 8 8-8" />);
 export const LogOut = make("LogOut", <path d="M10 4H4v16h6M14 8l5 4-5 4M19 12H9" />);
 export const EyeOff = make(

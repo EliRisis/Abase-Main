@@ -21,7 +21,8 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid date").r
 
 export const LEVEL_VALUES = ["beginner", "intermediate", "advanced"] as const;
 export const EQUIPMENT_VALUES = ["bodyweight", "home", "full_gym"] as const;
-export const SESSION_MINUTE_VALUES = [30, 45, 60, 90] as const;
+/** 0 = full length (no limit). */
+export const SESSION_MINUTE_VALUES = [30, 45, 0] as const;
 export const FEEDBACK_VALUES = ["too_easy", "just_right", "too_hard"] as const;
 
 const optionalId = z
@@ -29,13 +30,12 @@ const optionalId = z
   .optional()
   .transform((v) => (v ? v : null));
 
-/** Which weekdays the athlete trains: ISO weekdays (1=Mon..7=Sun), 2 to 6 of them, each picked once. */
-export const trainingDaysSchema = z
-  .array(z.coerce.number().int().min(1).max(7))
+/** How many days are in a track's cycle. */
+export const dayCountSchema = z.coerce
+  .number("Pick your training days")
+  .int()
   .min(MIN_TRAINING_DAYS, `Pick at least ${MIN_TRAINING_DAYS} days`)
-  .max(MAX_TRAINING_DAYS, `Pick at most ${MAX_TRAINING_DAYS} days`)
-  .refine((a) => new Set(a).size === a.length, "Pick each day once")
-  .transform((a) => [...a].sort((x, y) => x - y));
+  .max(MAX_TRAINING_DAYS, `Pick at most ${MAX_TRAINING_DAYS} days`);
 
 export const generateProgramSchema = z.object({
   phase: z.enum(PHASE_VALUES),
@@ -43,7 +43,8 @@ export const generateProgramSchema = z.object({
   secondaryPositionId: optionalId,
   level: z.enum(LEVEL_VALUES, "Choose your training level"),
   equipmentAccess: z.enum(EQUIPMENT_VALUES, "Choose what equipment you have"),
-  trainingDays: trainingDaysSchema,
+  gymDays: dayCountSchema,
+  fieldDays: dayCountSchema,
   sessionMinutes: z.coerce
     .number()
     .int()
@@ -55,7 +56,6 @@ export const generateProgramSchema = z.object({
     .refine((a) => new Set(a).size === a.length, "Pick each area once")
     .optional()
     .default([]),
-  sessionsPerWeek: z.coerce.number().int().min(1).max(7).optional(),
 });
 export type GenerateProgramInput = z.infer<typeof generateProgramSchema>;
 
@@ -64,11 +64,10 @@ export const adjustProgramSchema = z.object({
   phase: z.enum(PHASE_VALUES),
   positionId: z.uuid("Choose a position"),
   secondaryPositionId: optionalId,
-  trainingDays: trainingDaysSchema,
+  gymDays: dayCountSchema,
+  fieldDays: dayCountSchema,
   emphasis: generateProgramSchema.shape.emphasis,
 });
-
-export const setTrainingDaysSchema = z.object({ trainingDays: trainingDaysSchema });
 
 export const setPhaseSchema = z.object({ phase: z.enum(PHASE_VALUES) });
 

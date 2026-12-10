@@ -732,9 +732,10 @@ export type Database = {
       }
       profiles: {
         Row: {
+          gym_days: number | null
+          field_days: number | null
           avatar_url: string | null
           created_at: string
-          days_per_week: number | null
           display_name: string | null
           email: string | null
           equipment_access:
@@ -751,14 +752,14 @@ export type Database = {
           target_date: string | null
           target_event: string | null
           timezone: string | null
-          training_days: number[] | null
           training_phase: Database["public"]["Enums"]["training_phase"]
           updated_at: string
         }
         Insert: {
+          gym_days?: number | null
+          field_days?: number | null
           avatar_url?: string | null
           created_at?: string
-          days_per_week?: number | null
           display_name?: string | null
           email?: string | null
           equipment_access?:
@@ -775,14 +776,14 @@ export type Database = {
           target_date?: string | null
           target_event?: string | null
           timezone?: string | null
-          training_days?: number[] | null
           training_phase?: Database["public"]["Enums"]["training_phase"]
           updated_at?: string
         }
         Update: {
+          gym_days?: number | null
+          field_days?: number | null
           avatar_url?: string | null
           created_at?: string
-          days_per_week?: number | null
           display_name?: string | null
           email?: string | null
           equipment_access?:
@@ -799,7 +800,6 @@ export type Database = {
           target_date?: string | null
           target_event?: string | null
           timezone?: string | null
-          training_days?: number[] | null
           training_phase?: Database["public"]["Enums"]["training_phase"]
           updated_at?: string
         }
@@ -1302,10 +1302,17 @@ export type Database = {
       }
       user_programs: {
         Row: {
+          gym_days: number | null
+          field_days: number | null
+          gym_cycle: number
+          gym_day: number
+          gym_done_on: string | null
+          field_cycle: number
+          field_day: number
+          field_done_on: string | null
           adjustments: Json
           archived_at: string | null
           created_at: string
-          days_per_week: number | null
           deload_carry: number
           emphasis: Database["public"]["Enums"]["module_category"][]
           emphasis_attributes: Database["public"]["Enums"]["training_attribute"][]
@@ -1324,15 +1331,21 @@ export type Database = {
           status: Database["public"]["Enums"]["program_status"]
           target_date: string | null
           target_event: string | null
-          training_days: number[] | null
           user_id: string
           weeks: number
         }
         Insert: {
+          gym_days?: number | null
+          field_days?: number | null
+          gym_cycle?: number
+          gym_day?: number
+          gym_done_on?: string | null
+          field_cycle?: number
+          field_day?: number
+          field_done_on?: string | null
           adjustments?: Json
           archived_at?: string | null
           created_at?: string
-          days_per_week?: number | null
           deload_carry?: number
           emphasis?: Database["public"]["Enums"]["module_category"][]
           emphasis_attributes?: Database["public"]["Enums"]["training_attribute"][]
@@ -1351,15 +1364,21 @@ export type Database = {
           status?: Database["public"]["Enums"]["program_status"]
           target_date?: string | null
           target_event?: string | null
-          training_days?: number[] | null
           user_id: string
           weeks?: number
         }
         Update: {
+          gym_days?: number | null
+          field_days?: number | null
+          gym_cycle?: number
+          gym_day?: number
+          gym_done_on?: string | null
+          field_cycle?: number
+          field_day?: number
+          field_done_on?: string | null
           adjustments?: Json
           archived_at?: string | null
           created_at?: string
-          days_per_week?: number | null
           deload_carry?: number
           emphasis?: Database["public"]["Enums"]["module_category"][]
           emphasis_attributes?: Database["public"]["Enums"]["training_attribute"][]
@@ -1378,7 +1397,6 @@ export type Database = {
           status?: Database["public"]["Enums"]["program_status"]
           target_date?: string | null
           target_event?: string | null
-          training_days?: number[] | null
           user_id?: string
           weeks?: number
         }
@@ -1584,16 +1602,19 @@ export type Database = {
     Functions: {
       is_admin: { Args: never; Returns: boolean }
       is_ascending_unique_days: { Args: { days: number[] }; Returns: boolean }
-      replace_program_day: {
-        Args: { p_day: Json; p_day_id: string }
-        Returns: undefined
-      }
-      replace_program_days: {
-        Args: { p_days: Json; p_from_date: string; p_program_id: string }
+      replace_cycle_days: {
+        Args: {
+          p_days: Json
+          p_field_cycle: number
+          p_field_day: number
+          p_gym_cycle: number
+          p_gym_day: number
+          p_program_id: string
+        }
         Returns: number
       }
-      set_training_days: {
-        Args: { p_today: string; p_training_days: number[] }
+      replace_program_day: {
+        Args: { p_day: Json; p_day_id: string }
         Returns: undefined
       }
     }

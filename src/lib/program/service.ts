@@ -6,11 +6,12 @@ import type { EquipmentAccess, ExperienceLevel, Json, SessionFeedback, Tables, T
 import { assignModuleSessions, groupSessions, sessionsDoneFor, type Session } from "./sessions";
 import { aggregateProfile, ATTRIBUTES, vectorFromRow, type Attribute } from "./attributes";
 import { assembleProgram, buildSingleSession, TEMPLATES, type AssembledDay, type FixedDay, type TemplateId } from "./assembler";
-import { blendPositions, buildAssembleInput, loadAthlete, loadContent, loadPosition, type AthleteState, type Client, type Content, type PositionInfo } from "./data";
+import { blendPositions, buildAssembleInput, loadAthlete, loadContent, loadPosition, movePointer, type AthleteState, type Client, type Content, type PositionInfo } from "./data";
 import { computeAdaptations } from "./adapt";
 import { loadExerciseHistory, resolveLoads, type LoadRow } from "./history";
 import { parseRepRange, type LoadSuggestion } from "./overload";
-import { addDays, diffDays, programDayDate, programPosition, todayISO } from "./periodization";
+import { addDays, adjustToday, diffDays, todayISO } from "./periodization";
+import { clampDays, DEFAULT_FIELD_DAYS, DEFAULT_GYM_DAYS, daysIn, isBehind, nextPointer, pointerOf, TRACKS, type Track } from "./schedule";
 import { patternsFromCategory, type NearbyEvent, type RecentSession } from "../readiness";
 
 export type ServiceResult = { ok: true; programId: string; days: number; notes: string[] } | { ok: false; error: string };
@@ -19,16 +20,14 @@ const fail = (error: string): { ok: false; error: string } => ({ ok: false, erro
 export interface GenerateOptions {
   phase?: TrainingPhase;
   emphasis?: Attribute[];
-  sessionsPerWeek?: number;
   /** Build for a different position than the profile's. */
   positionId?: string;
   /** undefined = use the profile's; null = none. */
   secondaryPositionId?: string | null;
   level?: ExperienceLevel;
   equipmentAccess?: EquipmentAccess;
-  daysPerWeek?: number;
-  /** Which weekdays to train on (ISO weekdays, 1=Mon..7=Sun). Sets `daysPerWeek` to its length. */
-  trainingDays?: number[];
+  gymDays?: number;
+  fieldDays?: number;
   sessionMinutes?: number;
 }
 
@@ -45,8 +44,7 @@ function programConstraints(prog: Tables<"user_programs">, athlete: AthleteState
   return {
     secondaryPositionId: prog.secondary_position_id,
     equipmentAccess: prog.equipment_access,
-    maxSessions: prog.days_per_week,
-    trainingDays: prog.training_days,
+    days: { weight_room: prog.gym_days, field: prog.field_days },
     sessionMinutes: prog.session_minutes,
     level: prog.level ?? athlete.level,
   };
@@ -132,11 +130,25 @@ function rationaleOf(result: ReturnType<typeof assembleProgram>, athlete: Athlet
   } as unknown as Json;
 }
 
+/** Loading cycles already done since the last lighter one, carried into the next program. */
 function deloadCarryFor(athlete: AthleteState, deloadEvery: number): number {
   const prev = athlete.activeProgram;
   if (!prev) return 0;
-  const elapsed = Math.floor(Math.max(0, diffDays(prev.started_on, athlete.today)) / 7);
-  return elapsed >= prev.weeks ? 0 : (prev.deload_carry + elapsed) % deloadEvery;
+  return (prev.deload_carry + Math.max(0, prev.gym_cycle - 1)) % deloadEvery;
+}
+
+type Positions = { gym: { cycle: number; day: number }; field: { cycle: number; day: number } };
+const START: Positions = { gym: { cycle: 1, day: 1 }, field: { cycle: 1, day: 1 } };
+
+function writeDays(supabase: Client, programId: string, from: Positions, days: Json[]) {
+  return supabase.rpc("replace_cycle_days", {
+    p_program_id: programId,
+    p_gym_cycle: from.gym.cycle,
+    p_gym_day: from.gym.day,
+    p_field_cycle: from.field.cycle,
+    p_field_day: from.field.day,
+    p_days: days as unknown as Json,
+  });
 }
 
 // ------------------------------------------------------------------ generate
@@ -151,9 +163,10 @@ export async function generateProgram(supabase: Client, userId: string, opts: Ge
   if (!position) return fail("Could not load your position's training profile.");
   const level = opts.level ?? athlete.level;
   const equipmentAccess = opts.equipmentAccess ?? athlete.equipmentAccess ?? "full_gym";
-  const trainingDays = opts.trainingDays ?? athlete.trainingDays ?? null;
-  const daysPerWeek = trainingDays?.length ?? opts.daysPerWeek ?? athlete.daysPerWeek ?? null;
-  const sessionMinutes = opts.sessionMinutes ?? athlete.sessionMinutes ?? null;
+  const gymDays = clampDays(opts.gymDays ?? athlete.gymDays ?? DEFAULT_GYM_DAYS);
+  const fieldDays = clampDays(opts.fieldDays ?? athlete.fieldDays ?? DEFAULT_FIELD_DAYS);
+  // 0 means "full length"
+  const sessionMinutes = (opts.sessionMinutes ?? athlete.sessionMinutes) || null;
   const phase = opts.phase ?? athlete.phase;
   const cfg = content.phaseConfigs[phase];
   if (!cfg) return fail("Training phase settings are missing.");
@@ -162,13 +175,10 @@ export async function generateProgram(supabase: Client, userId: string, opts: Ge
   const input = buildAssembleInput(content, position, athlete, {
     phase,
     emphasis,
-    sessionsPerWeek: opts.sessionsPerWeek,
     startDate: athlete.today,
-    newProgram: true,
     secondaryPositionId: secondaryId,
     equipmentAccess,
-    maxSessions: daysPerWeek,
-    trainingDays,
+    days: { weight_room: gymDays, field: fieldDays },
     sessionMinutes,
     level,
     deloadCarry: deloadCarryFor(athlete, cfg.deloadEvery),
@@ -185,8 +195,8 @@ export async function generateProgram(supabase: Client, userId: string, opts: Ge
       position_id: primaryId,
       secondary_position_id: secondaryId,
       equipment_access: equipmentAccess,
-      days_per_week: daysPerWeek,
-      training_days: trainingDays,
+      gym_days: gymDays,
+      field_days: fieldDays,
       session_minutes: sessionMinutes,
       level,
       adjustments: adjustmentsJson(athlete),
@@ -205,9 +215,8 @@ export async function generateProgram(supabase: Client, userId: string, opts: Ge
     .single();
   if (pErr || !program) return fail(pErr?.message ?? "Could not create the program.");
 
-  const week1 = new Set(result.days.filter((d) => d.weekNumber === 1).map((d) => d.date));
-  const daysJson = result.days.map((d) => dayJson(d, week1.has(d.date) ? loads : null));
-  const { error: rpcErr } = await supabase.rpc("replace_program_days", { p_program_id: program.id, p_from_date: "1900-01-01", p_days: daysJson });
+  const daysJson = result.days.map((d) => dayJson(d, d.weekNumber === 1 ? loads : null));
+  const { error: rpcErr } = await writeDays(supabase, program.id, START, daysJson);
   if (rpcErr) {
     await supabase.from("user_programs").delete().eq("id", program.id);
     return fail(rpcErr.message);
@@ -223,8 +232,8 @@ export async function generateProgram(supabase: Client, userId: string, opts: Ge
       training_phase: phase,
       level,
       equipment_access: equipmentAccess,
-      days_per_week: daysPerWeek,
-      training_days: trainingDays,
+      gym_days: gymDays,
+      field_days: fieldDays,
       session_minutes: sessionMinutes,
       position_id: primaryId,
       secondary_position_id: secondaryId,
@@ -253,36 +262,39 @@ export interface RebuildOptions {
   /** Adjust program: change the main / second position in place. `undefined` keeps the current one. */
   positionId?: string;
   secondaryPositionId?: string | null;
-  /** Adjust program: change which weekdays are trained. `undefined` keeps the program's current pattern. */
-  trainingDays?: number[];
+  /** Adjust program: change how many days are in each cycle. `undefined` keeps the current number. */
+  gymDays?: number;
+  fieldDays?: number;
 }
 
 /**
- * Re-plan the rest of the active block after something changed (calendar, limitation flag,
- * target date, phase, emphasis, a plateau). Days that are in the past or already have a log
- * are locked; everything else is replaced in one transaction.
+ * Re-plan everything still ahead after something changed (limitation flag, target date, phase, emphasis, day
+ * counts, a plateau). Days behind the pointer or already logged are kept; the rest is replaced in one go.
  */
 export async function rebuildProgram(supabase: Client, userId: string, opts: RebuildOptions = {}): Promise<ServiceResult> {
   const athlete = await loadAthlete(supabase, userId);
   if (!athlete) return fail("Profile not found.");
   const prog = athlete.activeProgram;
   if (!prog) return fail("No active program to adjust.");
-  if (programPosition(prog.started_on, athlete.today, prog.weeks).finished) {
-    return generateProgram(supabase, userId, { phase: opts.phase, emphasis: opts.emphasis ?? prog.emphasis_attributes, positionId: opts.positionId, secondaryPositionId: opts.secondaryPositionId, trainingDays: opts.trainingDays });
-  }
+  const fresh = () => generateProgram(supabase, userId, { phase: opts.phase, emphasis: opts.emphasis ?? prog.emphasis_attributes, positionId: opts.positionId, secondaryPositionId: opts.secondaryPositionId, gymDays: opts.gymDays, fieldDays: opts.fieldDays });
 
   const { data: dayRows } = await supabase
     .from("user_program_days")
     .select("id, week_number, day_number, setting, template, intensity, patterns, user_program_day_exercises(exercise_id)")
     .eq("program_id", prog.id);
   const days = dayRows ?? [];
-  if (days.length === 0 || days.some((d) => !d.template)) {
-    // A program written by the older category-based builder: replace it with a smart one.
-    return generateProgram(supabase, userId, { phase: opts.phase, emphasis: opts.emphasis ?? prog.emphasis_attributes, positionId: opts.positionId, secondaryPositionId: opts.secondaryPositionId, trainingDays: opts.trainingDays });
-  }
+  // a program from before the day cycle (or the older category builder) is replaced outright
+  if (!prog.gym_days || days.length === 0 || days.some((d) => !d.template)) return fresh();
 
-  const trainingDays = opts.trainingDays ?? prog.training_days ?? undefined;
-  const daysPerWeek = trainingDays?.length ?? prog.days_per_week;
+  const gymDays = clampDays(opts.gymDays ?? prog.gym_days);
+  const fieldDays = clampDays(opts.fieldDays ?? prog.field_days ?? DEFAULT_FIELD_DAYS);
+  const countOf = (t: Track) => (t === "field" ? fieldDays : gymDays);
+  // a shorter cycle pulls the pointer back onto its last day, before deciding what counts as behind it
+  const gym = { ...pointerOf(prog, "weight_room") };
+  const field = { ...pointerOf(prog, "field") };
+  gym.day = Math.min(gym.day, gymDays);
+  field.day = Math.min(field.day, fieldDays);
+  const pointerFor = (t: Track) => (t === "field" ? field : gym);
   const primaryId = opts.positionId ?? prog.position_id;
   const secondaryRaw = opts.secondaryPositionId === undefined ? prog.secondary_position_id : opts.secondaryPositionId;
   const secondaryId = secondaryRaw && secondaryRaw !== primaryId ? secondaryRaw : null;
@@ -300,8 +312,9 @@ export async function rebuildProgram(supabase: Client, userId: string, opts: Reb
   const logged = new Set((logRows ?? []).map((l) => l.program_day_id));
   const byId = new Map(content.exercises.map((e) => [e.id, e]));
 
+  const trackOf = (setting: string): Track => (setting === "field" ? "field" : "weight_room");
   const fixed: FixedDay[] = days
-    .filter((d) => logged.has(d.id) || programDayDate(prog.started_on, d.week_number, d.day_number) < athlete.today)
+    .filter((d) => d.day_number <= countOf(trackOf(d.setting)) && (logged.has(d.id) || isBehind(d.week_number, d.day_number, pointerFor(trackOf(d.setting)))))
     .map((d) => {
       const ids = (d.user_program_day_exercises ?? []).map((x) => x.exercise_id).filter((x): x is string => !!x);
       return {
@@ -319,25 +332,22 @@ export async function rebuildProgram(supabase: Client, userId: string, opts: Reb
   const input = buildAssembleInput(content, position, athlete, {
     phase,
     emphasis,
-    sessionsPerWeek: phase === prog.phase ? prog.sessions_per_week : undefined,
     startDate: prog.started_on,
-    fromDate: athlete.today,
     weeks: prog.weeks,
     deloadCarry: prog.deload_carry,
     fixed,
     variation: opts.variation,
     ...programConstraints(prog, athlete),
     secondaryPositionId: secondaryId,
-    trainingDays,
-    maxSessions: daysPerWeek,
+    days: { weight_room: gymDays, field: fieldDays },
   });
   const result = assembleProgram(input);
 
-  const soon = addDays(athlete.today, 7);
-  const loads = await resolveLoads(supabase, userId, loadRowsFor(content, result.days.filter((d) => d.date < soon)), athlete.today);
-  const daysJson = result.days.map((d) => dayJson(d, d.date < soon ? loads : null));
+  const upcoming = (d: AssembledDay) => d.weekNumber <= pointerOf(prog, d.setting).cycle + 1;
+  const loads = await resolveLoads(supabase, userId, loadRowsFor(content, result.days.filter(upcoming)), athlete.today);
+  const daysJson = result.days.filter((d) => !isBehind(d.weekNumber, d.dayNumber, d.setting === "field" ? field : gym)).map((d) => dayJson(d, upcoming(d) ? loads : null));
 
-  const { error: rpcErr } = await supabase.rpc("replace_program_days", { p_program_id: prog.id, p_from_date: athlete.today, p_days: daysJson });
+  const { error: rpcErr } = await writeDays(supabase, prog.id, { gym, field }, daysJson);
   if (rpcErr) return fail(rpcErr.message);
 
   const { error: upErr } = await supabase
@@ -346,8 +356,10 @@ export async function rebuildProgram(supabase: Client, userId: string, opts: Reb
       phase,
       position_id: primaryId,
       secondary_position_id: secondaryId,
-      days_per_week: daysPerWeek,
-      training_days: trainingDays ?? null,
+      gym_days: gymDays,
+      field_days: fieldDays,
+      gym_day: gym.day,
+      field_day: field.day,
       sessions_per_week: result.sessionsPerWeek,
       emphasis_attributes: emphasis,
       target_date: athlete.target?.date ?? null,
@@ -357,13 +369,128 @@ export async function rebuildProgram(supabase: Client, userId: string, opts: Reb
     })
     .eq("id", prog.id);
   if (upErr) return fail(upErr.message);
-  const profilePatch: { training_phase?: TrainingPhase; position_id?: string | null; secondary_position_id?: string | null; days_per_week?: number | null; training_days?: number[] | null } = {};
+  const profilePatch: { training_phase?: TrainingPhase; position_id?: string | null; secondary_position_id?: string | null; gym_days?: number; field_days?: number } = {};
   if (phase !== athlete.phase) profilePatch.training_phase = phase;
   if (primaryId !== prog.position_id || secondaryId !== prog.secondary_position_id) Object.assign(profilePatch, { position_id: primaryId, secondary_position_id: secondaryId });
-  if (opts.trainingDays) Object.assign(profilePatch, { days_per_week: daysPerWeek, training_days: trainingDays ?? null });
+  if (opts.gymDays || opts.fieldDays) Object.assign(profilePatch, { gym_days: gymDays, field_days: fieldDays });
   if (Object.keys(profilePatch).length > 0) await supabase.from("profiles").update(profilePatch).eq("id", userId);
 
   return { ok: true, programId: prog.id, days: result.days.length, notes: result.summaries.flatMap((s) => s.notes).slice(0, 6) };
+}
+
+// ------------------------------------------------------------------ never ending
+/**
+ * Keep at least one whole cycle ahead of the athlete: when either track reaches the last built cycle, build the
+ * next block of cycles (ending in a lighter one) after it.
+ */
+export async function ensureCyclesAhead(supabase: Client, userId: string, athlete: AthleteState): Promise<boolean> {
+  const prog = athlete.activeProgram;
+  if (!prog?.gym_days || !prog.position_id) return false;
+  if (Math.max(prog.gym_cycle, prog.field_cycle) < prog.weeks) return false;
+  const [content, position] = await Promise.all([loadContent(supabase), loadBlendedPosition(supabase, prog.position_id, prog.secondary_position_id)]);
+  const cfg = content.phaseConfigs[prog.phase];
+  if (!position || !cfg) return false;
+  const input = buildAssembleInput(content, position, athlete, {
+    phase: prog.phase,
+    emphasis: prog.emphasis_attributes,
+    startDate: athlete.today,
+    weeks: cfg.deloadEvery,
+    deloadCarry: (prog.deload_carry + prog.weeks) % cfg.deloadEvery,
+    variation: prog.weeks,
+    ...programConstraints(prog, athlete),
+  });
+  const result = assembleProgram(input);
+  const shifted = result.days.map((d) => ({ ...d, weekNumber: d.weekNumber + prog.weeks }));
+  const from = { cycle: prog.weeks + 1, day: 1 };
+  const { error } = await writeDays(supabase, prog.id, { gym: from, field: from }, shifted.map((d) => dayJson(d, null)));
+  if (error) return false;
+  await supabase.from("user_programs").update({ weeks: prog.weeks + result.weeks }).eq("id", prog.id).eq("weeks", prog.weeks);
+  return true;
+}
+
+// ------------------------------------------------------------------ completing a day
+async function currentDay(supabase: Client, userId: string, track: Track) {
+  const athlete = await loadAthlete(supabase, userId);
+  const prog = athlete?.activeProgram;
+  if (!athlete || !prog) return null;
+  const p = pointerOf(prog, track);
+  const { data: day } = await supabase
+    .from("user_program_days")
+    .select("*")
+    .eq("program_id", prog.id)
+    .eq("week_number", p.cycle)
+    .eq("day_number", p.day)
+    .eq("setting", track)
+    .maybeSingle();
+  return day ? { athlete, prog, pointer: p, day } : null;
+}
+
+/**
+ * "Workout completed": the current day of a track is done. Anything in progress is closed; with nothing logged,
+ * a session without sets is recorded so history and readiness still see it.
+ */
+export async function completeDay(supabase: Client, userId: string, track: Track): Promise<{ ok: true } | { ok: false; error: string }> {
+  const now = await currentDay(supabase, userId, track);
+  if (!now) return fail("No workout to complete.");
+  if (now.pointer.doneOn) return { ok: true };
+  const { data: open } = await supabase.from("progress_logs").select("id").eq("user_id", userId).eq("program_day_id", now.day.id).is("completed_at", null).limit(1);
+  const stamp = new Date().toISOString();
+  const { error } = open?.[0]
+    ? await supabase.from("progress_logs").update({ completed_at: stamp }).eq("id", open[0].id).eq("user_id", userId)
+    : await supabase.from("progress_logs").insert({
+        user_id: userId,
+        program_day_id: now.day.id,
+        setting: track,
+        week_number: now.day.week_number,
+        day_number: now.day.day_number,
+        category: now.day.category,
+        intensity: now.day.intensity,
+        volume_pct: now.day.volume_pct,
+        patterns: now.day.patterns,
+        attribute_profile: now.day.attribute_profile,
+        supplemental: false,
+        completed_at: stamp,
+      });
+  if (error) return fail(error.message);
+  await movePointer(supabase, now.prog, track, { ...now.pointer, doneOn: now.athlete.today });
+  return { ok: true };
+}
+
+/** Finishing a logged session marks the day completed too, if it was the current one. */
+export async function markDayDoneForLog(supabase: Client, userId: string, progressLogId: string): Promise<void> {
+  const { data: log } = await supabase.from("progress_logs").select("program_day_id, setting").eq("id", progressLogId).eq("user_id", userId).maybeSingle();
+  if (!log?.program_day_id) return;
+  const track: Track = log.setting === "field" ? "field" : "weight_room";
+  const now = await currentDay(supabase, userId, track);
+  if (now && now.day.id === log.program_day_id && !now.pointer.doneOn) await movePointer(supabase, now.prog, track, { ...now.pointer, doneOn: now.athlete.today });
+}
+
+/** Take back a mistaken "Workout completed". A session recorded without any sets is removed with it. */
+export async function undoCompleteDay(supabase: Client, userId: string, track: Track): Promise<{ ok: true } | { ok: false; error: string }> {
+  const now = await currentDay(supabase, userId, track);
+  if (!now?.pointer.doneOn) return fail("Nothing to undo.");
+  const { data: logs } = await supabase.from("progress_logs").select("id, exercise_logs(id)").eq("user_id", userId).eq("program_day_id", now.day.id).not("completed_at", "is", null).order("completed_at", { ascending: false }).limit(1);
+  const last = logs?.[0] as { id: string; exercise_logs: { id: string }[] } | undefined;
+  if (last) {
+    const { error } = last.exercise_logs.length === 0
+      ? await supabase.from("progress_logs").delete().eq("id", last.id).eq("user_id", userId)
+      : await supabase.from("progress_logs").update({ completed_at: null }).eq("id", last.id).eq("user_id", userId);
+    if (error) return fail(error.message);
+  }
+  await movePointer(supabase, now.prog, track, { ...now.pointer, doneOn: null });
+  return { ok: true };
+}
+
+/** "Go to next day": only from a completed day, so a double tap can't skip one. */
+export async function goToNextDay(supabase: Client, userId: string, track: Track): Promise<{ ok: true } | { ok: false; error: string }> {
+  const athlete = await loadAthlete(supabase, userId);
+  const prog = athlete?.activeProgram;
+  if (!athlete || !prog) return fail("No active program.");
+  const p = pointerOf(prog, track);
+  if (!p.doneOn) return { ok: true };
+  const moved = await movePointer(supabase, prog, track, nextPointer(p, daysIn(prog, track)));
+  if (moved) await ensureCyclesAhead(supabase, userId, { ...athlete, activeProgram: moved });
+  return { ok: true };
 }
 
 // ------------------------------------------------------------------ day targets
@@ -450,7 +577,8 @@ export async function startProgramDay(supabase: Client, userId: string, dayId: s
   const existing = (logs ?? []).find((l) => !l.completed_at && (l.setting === pick || l.setting === null));
   if (existing) return { ok: true, progressLogId: existing.id, setting: pick };
 
-  const rows = session.rows;
+  const adj = athlete ? adjustToday(athlete.today, athlete.events, athlete.phase, athlete.target) : null;
+  const rows = session.rows.map((r) => (adj && adj.volumeMul < 1 && r.block !== "warmup" ? { ...r, sets: Math.max(1, Math.round(r.sets * adj.volumeMul)) } : r));
   const patterns = [...new Set(rows.map((r) => r.exercise?.movement_pattern).filter((p): p is NonNullable<typeof p> => !!p))];
   const profile = aggregateProfile(rows.filter((r) => r.exercise).map((r) => ({ attrs: vectorFromRow(r.exercise!), sets: r.sets })));
 
@@ -731,10 +859,11 @@ export async function submitSessionFeedback(
       await supabase.from("user_programs").update({ adjustments: adjustmentsJson(athlete) }).eq("id", prog.id);
     }
     // upcoming weights reflect the rating straight away
-    const { data: upcoming } = await supabase.from("user_program_days").select("id, week_number, day_number").eq("program_id", prog.id);
-    for (const d of upcoming ?? []) {
-      const date = programDayDate(prog.started_on, d.week_number, d.day_number);
-      if (date >= athlete.today && date <= addDays(athlete.today, 7)) await refreshDayTargets(supabase, userId, d.id, athlete.today);
+    const latest = athlete.activeProgram ?? prog;
+    for (const track of TRACKS) {
+      const p = pointerOf(latest, track);
+      const { data: upcoming } = await supabase.from("user_program_days").select("id").eq("program_id", latest.id).eq("setting", track).eq("week_number", p.cycle).gte("day_number", p.day);
+      for (const d of upcoming ?? []) await refreshDayTargets(supabase, userId, d.id, athlete.today);
     }
   }
   return { ok: true, adapted };
@@ -792,4 +921,25 @@ export async function lastLogged(supabase: Client, userId: string, exerciseIds: 
     out.set(id, { weight: top, reps: done.filter((x) => x.weight === top).map((x) => x.reps ?? 0), unit: s.unit });
   }
   return out;
+}
+
+// ------------------------------------------------------------------ page entry
+/**
+ * The athlete as Today and Program need them: a program from before the day cycle is rebuilt into it (the old one
+ * is archived with its logs), and there is always a cycle built ahead.
+ */
+export async function loadReadyAthlete(supabase: Client, userId: string): Promise<AthleteState | null> {
+  const athlete = await loadAthlete(supabase, userId);
+  const prog = athlete?.activeProgram;
+  if (!athlete || !prog) return athlete;
+  if (!prog.gym_days) {
+    const built = await generateProgram(supabase, userId, {
+      phase: prog.phase,
+      emphasis: prog.emphasis_attributes,
+      positionId: prog.position_id ?? undefined,
+      secondaryPositionId: prog.secondary_position_id,
+    });
+    return built.ok ? loadAthlete(supabase, userId) : athlete;
+  }
+  return (await ensureCyclesAhead(supabase, userId, athlete)) ? loadAthlete(supabase, userId) : athlete;
 }

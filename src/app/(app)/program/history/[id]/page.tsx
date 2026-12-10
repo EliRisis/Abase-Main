@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 import { addDays } from "@/lib/program/periodization";
 import { groupSessions, SESSION_SHORT, sessionsDoneFor, type Session } from "@/lib/program/sessions";
-import { INTENSITY_LABEL, INTENSITY_VARIANT, PHASE_LABEL, WEEKDAY_NAMES } from "@/lib/training";
+import { INTENSITY_LABEL, INTENSITY_VARIANT, PHASE_LABEL } from "@/lib/training";
 import type { MovementPattern, Tables } from "@/lib/database.types";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -77,13 +77,13 @@ export default async function ArchivedProgramPage({ params }: { params: Promise<
           {program.secondary_position_id ? ` + ${posName.get(program.secondary_position_id)}` : ""}
         </h1>
         <p className="mt-2 text-body text-muted">
-          {PHASE_LABEL[program.phase]} · {program.weeks} weeks · started {fmt(program.started_on)}
+          {PHASE_LABEL[program.phase]} · {program.weeks} cycles · started {fmt(program.started_on)}
         </p>
       </div>
 
       {weeks.map((w) => (
         <section key={w} className="flex flex-col gap-2">
-          <h2 className="text-label text-muted">Week {w}</h2>
+          <h2 className="text-label text-muted">Cycle {w}</h2>
           {days
             .filter((d) => d.week_number === w)
             .map((d) => {
@@ -97,7 +97,7 @@ export default async function ArchivedProgramPage({ params }: { params: Promise<
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4">
                     <span className="flex flex-col">
                       <span className="text-heading">
-                        {WEEKDAY_NAMES[d.day_number - 1]} · {d.title}
+                        Day {days.filter((x) => x.week_number === d.week_number && x.setting === d.setting && x.day_number <= d.day_number).length} · {d.title}
                       </span>
                       <span className="mt-1 flex items-center gap-2 text-caption text-muted">
                         <Badge variant={INTENSITY_VARIANT[d.intensity]}>{INTENSITY_LABEL[d.intensity]}</Badge>

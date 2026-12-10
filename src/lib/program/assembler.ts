@@ -4,12 +4,15 @@
 //   1. effective needs   = position base -> phase modifier -> emphasis boost (+ target-date shift, plateau boost)
 //   2. session allocation = split the week's N sessions across day templates in proportion to those needs,
 //                           with hard floors (a recovery day, a strength split, baseline coverage)
-//   3. arrangement        = choose the training days and order the templates so hard sessions are spaced,
-//                           the same regions are not loaded on consecutive days and games/practices are respected
+//   3. arrangement        = order the templates over Day 1..N so hard sessions are spaced and the same regions
+//                           are not loaded on neighbouring days
 //   4. exercise selection = fill every slot from the exercise library by score (needs fit + position fit),
 //                           rotating among the top few so weeks differ, never repeating inside a week and
 //                           avoiding same-pattern overload on adjacent days and anything the athlete flagged
-//   5. prescription       = sets/reps flex by the ROLE the exercise fills (see prescription.ts)
+//   5. fill and balance   = top every day up to a full session, spreading gym volume evenly over muscle groups
+//   6. prescription       = sets/reps flex by the ROLE the exercise fills (see prescription.ts)
+// A "week" here is one cycle of Day 1..N per track. Nothing is tied to a weekday; the dates used inside are
+// only spacing positions within a cycle.
 import type {
   EquipmentAccess,
   ExperienceLevel,
@@ -34,10 +37,7 @@ import {
 } from "./attributes";
 import {
   addDays,
-  adjustForEvents,
-  dayNumberOf,
   IN_SEASON_EVENT_BASE_VOLUME,
-  offsetOf,
   planWeeks,
   programLength,
   type CalendarEvent,
@@ -45,7 +45,8 @@ import {
   type WeekPlan,
 } from "./periodization";
 import { estimateMinutes, prescribe, type Block, type RolePrescription } from "./prescription";
-import { defaultTrainingDays, normalizeTrainingDays } from "./schedule";
+import { clampDays } from "./schedule";
+import { focusLabel, groupVolume, groupWeights, MUSCLE_GROUPS, primaryGroup, type MuscleGroup } from "./focus";
 
 export type Intensity = IntensityLevel;
 export type Phase = TrainingPhase;
@@ -68,6 +69,8 @@ export interface ExerciseInput {
   tier: EquipmentAccess;
   /** Lowest training level it suits. */
   minLevel: ExperienceLevel;
+  /** Muscle groups worked, main one first. */
+  muscles: string[];
 }
 export interface PhaseConfig {
   sessionsPerWeek: number;
@@ -104,26 +107,18 @@ export interface AssembleInput {
   events: CalendarEvent[];
   /** One-line "why this matters for your position" per attribute. */
   notes: Partial<Record<Attribute, string>>;
-  /** Date of week 1 / offset 0. */
+  /** Date the cycles are counted from (target-date periodization and feedback lightening). */
   startDate: string;
-  /** Rebuilds: only emit days on or after this date. */
-  fromDate?: string;
   target: { date: string; event?: string | null } | null;
   weeks?: number;
-  sessionsPerWeek?: number;
   deloadCarry?: number;
   /** Bumped to force different rotation picks (e.g. after a plateau). */
   variation?: number;
   fixed?: FixedDay[];
-  /** Unused: the weekly pattern is now fixed regardless of which day the block starts on. Kept so old callers compile. */
-  newProgram?: boolean;
   /** What gear the athlete has. null = full gym. */
   equipmentAccess?: EquipmentAccess | null;
-  /** Days per week the athlete can train. Sessions never exceed it. */
-  maxSessions?: number | null;
-  /** Which weekdays the athlete trains (ISO weekdays, 1=Mon..7=Sun): the same days every week. Falls
-   * back to a default spread sized to `maxSessions` when not given (e.g. an older stored program). */
-  trainingDays?: number[] | null;
+  /** How many days are in each track's cycle. Defaults to the phase's usual number. */
+  days?: Partial<Record<Track, number | null>>;
   /** Typical session length; sessions are trimmed (accessory and finisher work first) to fit. */
   sessionMinutes?: number | null;
   /** Feedback-driven lightening of the coming days, with the plain-language reason. */
@@ -166,9 +161,10 @@ export type SessionSetting = "weight_room" | "field" | "recovery";
 
 /** The two tracks a program is made of. Every session belongs to exactly one. */
 export type Track = "weight_room" | "field";
-/** Field / court sessions per week (fewer in a deload week). Change the field schedule here. */
-export const FIELD_SESSIONS_PER_WEEK = 3;
-export const FIELD_SESSIONS_DELOAD_WEEK = 2;
+/** A full session aims for this many exercises (session length limits still apply). */
+export const EXERCISES_PER_SESSION: Record<Track, number> = { weight_room: 11, field: 10 };
+/** Every muscle group should land within this share of the average over a gym cycle. */
+export const BALANCE_BAND = { low: 0.7, high: 1.3 };
 
 interface SlotDef {
   block: Block;
@@ -224,7 +220,6 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
       { block: "secondary", role: "strength", patterns: ["single_leg"], min: 4 },
       { block: "accessory", role: "strength", patterns: ["hinge", "single_leg", "carry"], min: 3 },
       { block: "accessory", role: "strength", patterns: ["core", "carry"], min: 3 },
-      { block: "finisher", role: "conditioning", min: 4 },
     ],
   },
   upper_strength: {
@@ -239,7 +234,6 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
       { block: "secondary", role: "strength", patterns: ["upper_pull"], min: 4 },
       { block: "accessory", role: "strength", patterns: ["core", "carry"], min: 3 },
       { block: "accessory", role: "mobility", patterns: ["upper_pull", "upper_push"], min: 3 },
-      { block: "finisher", role: "conditioning", min: 4 },
     ],
   },
   full_strength: {
@@ -253,7 +247,6 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
       { block: "main", role: "strength", patterns: ["upper_pull"], min: 6 },
       { block: "secondary", role: "strength", patterns: ["single_leg", "hinge"], min: 4 },
       { block: "accessory", role: "strength", patterns: ["core"], min: 3 },
-      { block: "finisher", role: "conditioning", min: 4 },
     ],
   },
   gym_power: {
@@ -266,7 +259,6 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
       { block: "secondary", role: "power", patterns: ["upper_push", "core", "rotational"], min: 6 },
       { block: "accessory", role: "strength", patterns: ["hinge", "single_leg"], min: 4 },
       { block: "accessory", role: "coordination", patterns: ["core"], min: 4 },
-      { block: "finisher", role: "conditioning", min: 4 },
     ],
   },
   power: {
@@ -580,7 +572,9 @@ function allocate(
 
 /** Expand the abstract strength_day count into concrete templates, honouring already-fixed names. */
 function expandStrength(k: number, alreadyNamed: TemplateId[]): TemplateId[] {
-  const wanted: TemplateId[] = k <= 1 ? ["full_strength"] : k === 2 ? ["lower_strength", "upper_strength"] : k === 3 ? ["lower_strength", "upper_strength", "full_strength"] : ["lower_strength", "upper_strength", "full_strength", "lower_strength"];
+  // one full-body day on its own; otherwise lower, upper, full, then a second upper (four upper groups to three lower)
+  const split: TemplateId[] = ["lower_strength", "upper_strength", "full_strength", "upper_strength"];
+  const wanted: TemplateId[] = k <= 1 ? ["full_strength"] : Array.from({ length: k }, (_, i) => split[i % split.length]);
   const remaining = [...wanted];
   for (const n of alreadyNamed) {
     const i = remaining.indexOf(n);
@@ -613,7 +607,7 @@ function arrangementCost(
   }
   if (preferFirst && (p.length === 0 || p[0].off !== 0)) cost += 1.5;
   if (p.length > 1) {
-    // weeks repeat, so the last day of this week sits next to the first day of the next one
+    // cycles repeat, so the last day of this one sits next to the first day of the next one
     const last = p[p.length - 1], first = p[0];
     if (7 - last.off + first.off === 1) cost += 0.8 * pairCost(last, first);
   }
@@ -855,8 +849,10 @@ interface TrackState { lastTrained: LastTrained | null }
 export function assembleProgram(input: AssembleInput): AssembleResult {
   const notes: string[] = [];
   const cfg = input.config;
-  const dayCap = Math.max(1, Math.min(7, input.maxSessions ?? 7));
-  const N0 = Math.max(1, Math.min(dayCap, 7, Math.round(input.sessionsPerWeek ?? cfg.sessionsPerWeek)));
+  const count: Record<Track, number> = {
+    weight_room: clampDays(input.days?.weight_room ?? cfg.sessionsPerWeek),
+    field: clampDays(input.days?.field ?? 3),
+  };
   const weeks = input.weeks ?? programLength({ start: input.startDate, target: input.target, deloadEvery: cfg.deloadEvery });
   const plans = planWeeks({ start: input.startDate, weeks, target: input.target, deloadEvery: cfg.deloadEvery, deloadCarry: input.deloadCarry ?? 0 });
   const limited = new Set(input.limitations.map((l) => l.area));
@@ -880,12 +876,8 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
   const state: Record<Track, TrackState> = { weight_room: { lastTrained: null }, field: { lastTrained: null } };
   const lowOnly = cfg.maxSessionIntensity === "low";
 
-  // ---- the fixed weekly pattern: which weekday gets which template, worked out ONCE for the whole
-  // block so every week reads the same (Day 1 is always the same kind of session, Day 2 the next...).
-  // A week with fewer sessions than usual (a deload, or a phase that wants fewer) drops days off the
-  // END of this list rather than picking different ones.
-  const trainingDays = normalizeTrainingDays(input.trainingDays && input.trainingDays.length ? input.trainingDays : defaultTrainingDays(N0));
-  const trainingOffsets = [...new Set(trainingDays.map((d) => offsetOf(input.startDate, d)))].sort((a, b) => a - b);
+  // ---- the repeating cycle: which template is Day 1, Day 2 ... worked out ONCE so every cycle reads the same.
+  const offsets: Record<Track, number[]> = { weight_room: slotOffsets(count.weight_room), field: slotOffsets(count.field) };
   const noAdjust = (): DayAdjust => ({ blocked: false, volumeMul: 1, intensityCap: null, hardPenalty: 0, reasons: [] });
   const w1 = plans[0];
   const canonicalBalanced = computeEffectiveProfile({ base: input.base, phaseModifiers: input.phaseModifiers, emphasis: [], periodization: w1.shift, plateau: input.plateau });
@@ -905,19 +897,16 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
     }
     return free;
   }
-  // Gym: one session per training day, arranged once for good spacing.
-  const gymFree = canonicalTemplates("weight_room", trainingOffsets.length);
-  const gymOrder = arrange({ offsets: trainingOffsets, free: gymFree, fixed: [], adjust: noAdjust, adjustSig: "canonical-gym", tail: null, preferFirst: false });
+  const gymFree = canonicalTemplates("weight_room", count.weight_room);
+  const gymOrder = arrange({ offsets: offsets.weight_room, free: gymFree, fixed: [], adjust: noAdjust, adjustSig: "canonical-gym", tail: null, preferFirst: false });
   const gymHighOffsets = new Set([...gymOrder].filter(([, t]) => TEMPLATES[t].intensity === "high").map(([o]) => o));
-  // Field: its own weekly count, choosing the best subset of the same training days, leaning away
-  // from the gym's usual hard days (never off a day the athlete didn't pick).
-  const fieldCount = Math.min(FIELD_SESSIONS_PER_WEEK, trainingOffsets.length);
-  const fieldFree = canonicalTemplates("field", fieldCount);
+  // Field has its own cycle; where the two line up, it leans away from the gym's hard days.
+  const fieldFree = canonicalTemplates("field", count.field);
   const fieldAdjust = (off: number): DayAdjust => {
     const penalty = (gymHighOffsets.has(off) ? 1.5 : 0) + (gymHighOffsets.has(off - 1) || gymHighOffsets.has(off + 1) ? 0.8 : 0);
     return penalty ? { ...noAdjust(), hardPenalty: penalty } : noAdjust();
   };
-  const fieldOrder = arrange({ offsets: trainingOffsets, free: fieldFree, fixed: [], adjust: fieldAdjust, adjustSig: "canonical-field", tail: null, preferFirst: false });
+  const fieldOrder = arrange({ offsets: offsets.field, free: fieldFree, fixed: [], adjust: fieldAdjust, adjustSig: `canonical-field:${[...gymHighOffsets].join(",")}`, tail: null, preferFirst: false });
   const canonicalByTrack: Record<Track, Map<number, TemplateId>> = { weight_room: gymOrder, field: fieldOrder };
 
   for (const wk of plans) {
@@ -929,11 +918,6 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
       periodization: wk.shift,
       plateau: input.plateau,
     });
-    const weekAdjust = new Map<number, DayAdjust>();
-    for (let off = 0; off < 7; off++) weekAdjust.set(off, adjustForEvents(addDays(wk.start, off), input.events, input.phase));
-    const baseAdjust = (off: number) => weekAdjust.get(off)!;
-    if ([0, 1, 2, 3, 4, 5, 6].some((o) => baseAdjust(o).blocked)) weekNotes.push("Game days are left free of training.");
-
     const needsShare = normalize(profile.values);
     const exposure = Object.fromEntries(ATTRIBUTES.map((a) => [a, 0])) as Record<Attribute, number>;
     const fixedAll = (input.fixed ?? []).filter((f) => f.week === wk.week);
@@ -953,29 +937,14 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
     for (const track of ["weight_room", "field"] as Track[]) {
       const pool = poolFor[track];
       const fixedForWeek = fixedAll.filter((f) => trackOfFixed(f) === track);
-      const fixedOffsets = new Set(fixedForWeek.map((f) => offsetOf(input.startDate, f.dayNumber)));
-      const from = input.fromDate;
+      const offs = offsets[track];
+      const offOf = (dayNumber: number) => offs[Math.min(dayNumber, offs.length) - 1];
+      const fixedOffsets = new Set(fixedForWeek.map((f) => offOf(f.dayNumber)));
       const canonical = canonicalByTrack[track];
-      // ascending: a lighter week drops the LAST (latest) day of the pattern, never picks a different one
-      const canonicalOffsets = [...canonical.keys()].sort((a, b) => a - b);
-
-      let N = track === "weight_room" ? (lowOnly ? Math.min(N0, 3) : wk.deload && N0 >= 6 ? N0 - 1 : N0) : Math.min(wk.deload ? FIELD_SESSIONS_DELOAD_WEEK : FIELD_SESSIONS_PER_WEEK, dayCap);
-      N = Math.max(N, fixedForWeek.length);
-
-      // Same days every week: the offsets used are a prefix of the block's fixed per-track pattern
-      // (a lighter week drops off the END of it, never a different day), minus anything a game or
-      // practice blocks just this week and minus a day a rebuild has already locked in place.
-      const weekOffsets = canonicalOffsets
-        .slice(0, Math.min(N, canonicalOffsets.length))
-        .filter((o) => !fixedOffsets.has(o) && !baseAdjust(o).blocked && (!from || addDays(wk.start, o) >= from));
-      if (weekOffsets.length + fixedForWeek.length < Math.min(N, canonicalOffsets.length) && track === "weight_room") {
-        weekNotes.push(`Only ${weekOffsets.length + fixedForWeek.length} of your training days are open this week, so the gym has ${weekOffsets.length + fixedForWeek.length} session${weekOffsets.length + fixedForWeek.length === 1 ? "" : "s"}.`);
-      }
-
       const template = new Map<number, TemplateId>();
-      for (const o of weekOffsets) template.set(o, canonical.get(o)!);
-      for (const f of fixedForWeek) template.set(offsetOf(input.startDate, f.dayNumber), f.template);
-      const placedOffsets = [...new Set([...weekOffsets, ...fixedOffsets])].sort((a, b) => a - b);
+      for (const o of offs) template.set(o, canonical.get(o)!);
+      for (const f of fixedForWeek) template.set(offOf(f.dayNumber), f.template);
+      const placedOffsets = offs;
 
       // ---- intensity per day: template baseline -> week/phase cap -> event cap -> high-day budget
       const cap = minIntensity(cfg.maxSessionIntensity, wk.intensityCap);
@@ -983,14 +952,9 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
       const demandOf = (t: TemplateId) => profile.demand[TEMPLATES[t].focus];
       const intensity = new Map<number, Intensity>();
       for (const d of placedDays) {
-        const adj = baseAdjust(d.off);
-        let t = d.t;
-        if (adj.intensityCap === "low" && TEMPLATES[t].intensity !== "low" && !d.fixed) t = "recovery";
-        template.set(d.off, t);
-        let i = minIntensity(TEMPLATES[t].intensity, cap);
-        i = minIntensity(i, adj.intensityCap);
-        if (i === "high" && wk.highAllowed && !wk.highAllowed.includes(t) && !(t === "gym_power" && wk.highAllowed.includes("power"))) i = "moderate";
-        intensity.set(d.off, d.fixed ? (fixedForWeek.find((f) => offsetOf(input.startDate, f.dayNumber) === d.off)?.intensity ?? i) : i);
+        let i = minIntensity(TEMPLATES[d.t].intensity, cap);
+        if (i === "high" && wk.highAllowed && !wk.highAllowed.includes(d.t) && !(d.t === "gym_power" && wk.highAllowed.includes("power"))) i = "moderate";
+        intensity.set(d.off, d.fixed ? (fixedForWeek.find((f) => offOf(f.dayNumber) === d.off)?.intensity ?? i) : i);
       }
       // a field week always keeps an easier session (3 field sessions -> at most 2 high)
       const weekCap = Math.min(cfg.maxHighIntensity, wk.maxHigh ?? 99);
@@ -1024,23 +988,23 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
       for (const d of placedDays) {
         const off = d.off;
         const date = addDays(wk.start, off);
+        const dayNumber = offs.indexOf(off) + 1;
         const t = template.get(off)!;
         const tpl = TEMPLATES[t];
         if (d.fixed) {
-          const f = fixedForWeek.find((x) => offsetOf(input.startDate, x.dayNumber) === off)!;
+          const f = fixedForWeek.find((x) => offOf(x.dayNumber) === off)!;
           state[track].lastTrained = { date, items: f.heavyPatterns.map((p) => ({ pattern: p, heavy: true, areas: f.loadedAreas })) };
           continue;
         }
-        const adj = baseAdjust(off);
         const dayIntensity = intensity.get(off)!;
-        let volume = Math.round(basePhaseVolume * wk.volumeMul * adj.volumeMul);
+        let volume = Math.round(basePhaseVolume * wk.volumeMul);
         if (tpl.intensity === "low") volume = Math.max(60, volume);
         if (input.lighten && date < input.lighten.until && tpl.intensity !== "low") volume = Math.round(volume * input.lighten.mul);
         volume = Math.min(100, Math.max(20, volume));
 
         const roles = fillSlots(tpl, dayIntensity, pool, ctx, state[track].lastTrained, date, input, track);
         ctx.daysLeft = Math.max(0, ctx.daysLeft - 1);
-        const built = finalizeDay({ week: wk.week, off, date, tpl, track, dayIntensity, volume, wk, roles, adj, input, level: input.level });
+        const built = finalizeDay({ week: wk.week, dayNumber, date, tpl, track, dayIntensity, volume, wk, roles, input, level: input.level });
         weekDays.push({ off, day: built.day, items: built.items });
         state[track].lastTrained = {
           date,
@@ -1115,6 +1079,14 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
       }
     }
 
+    fillSessions(weekDays, fullPool, input, used, limited, wk.week);
+    const gymWeek = weekDays.filter((w) => w.day.setting === "weight_room" && w.day.intensity !== "low");
+    if (gymWeek.length >= 2) {
+      const short = balanceVolume(gymWeek, input);
+      if (short.length > 0 && !wk.deload) weekNotes.push(`${short.join(" and ")} get less work than the rest: your equipment or go-easy flags leave too few options.`);
+    }
+    for (const w of weekDays) retitle(w, input);
+
     usedLastWeek.clear();
     for (const [k, v] of usedThisWeekByTemplate) usedLastWeek.set(k, v);
 
@@ -1129,8 +1101,129 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
     });
   }
 
-  days.sort((a, b) => a.date.localeCompare(b.date) || (a.setting === b.setting ? 0 : a.setting === "weight_room" ? -1 : 1));
-  return { days, weeks, sessionsPerWeek: N0, summaries, notes };
+  days.sort((a, b) => a.weekNumber - b.weekNumber || (a.setting === b.setting ? a.dayNumber - b.dayNumber : a.setting === "weight_room" ? -1 : 1));
+  return { days, weeks, sessionsPerWeek: count.weight_room, summaries, notes };
+}
+
+/** Day 1..N spread evenly over a seven-slot cycle, so recovery spacing has something to work with. */
+const slotOffsets = (n: number): number[] => Array.from({ length: n }, (_, i) => Math.floor((i * 7) / n));
+
+const rxOf = (x: AssembledExercise) => ({ mode: x.mode, sets: x.sets, reps: x.reps });
+
+function addExercise(target: WeekDay, e: ExerciseInput, role: Attribute, input: AssembleInput) {
+  const rx = prescribe({ mode: e.mode }, role, { intensity: target.day.intensity, volumePct: target.day.volumePct, level: input.level, block: "accessory" }, e.rolePrescriptions[role] ?? null);
+  target.day.exercises.push({
+    exerciseId: e.id, name: e.name, block: "accessory", role, order: target.day.exercises.length, sets: rx.sets, reps: rx.reps,
+    restSeconds: rx.restSeconds, loadPct: rx.loadPct, rxNote: rx.note, mode: e.mode, pattern: e.pattern, goEasy: false, setting: target.day.setting,
+  });
+  target.items.push({ e, block: "accessory" });
+}
+
+/** The muscle groups a gym session is allowed to add accessory work for. */
+function themeOf(t: TemplateId): readonly MuscleGroup[] {
+  if (t === "lower_strength") return ["Quads", "Hamstrings", "Glutes", "Core"];
+  if (t === "upper_strength") return ["Back", "Chest", "Shoulders", "Arms"];
+  return MUSCLE_GROUPS;
+}
+
+const volumeOf = (days: WeekDay[]) => groupVolume(days.flatMap((w) => w.items.map((it, i) => ({ muscles: it.block === "warmup" ? [] : it.e.muscles, sets: w.day.exercises[i].sets }))));
+
+/**
+ * Top every training session up to a full one. In the weight room the next exercise goes to the least trained
+ * muscle group of the cycle (within the day's theme); on the field it follows the session's focus.
+ */
+function fillSessions(weekDays: WeekDay[], pool: ExerciseInput[], input: AssembleInput, used: Set<string>, limited: Set<LimitationBodyArea>, week: number) {
+  const open = new Set(weekDays.filter((w) => w.day.intensity !== "low"));
+  const gymDays = weekDays.filter((w) => w.day.setting === "weight_room");
+  while (open.size > 0) {
+    const target = [...open].sort((a, b) => a.day.exercises.length - b.day.exercises.length)[0];
+    const track = target.day.setting;
+    if (target.day.exercises.length >= EXERCISES_PER_SESSION[track]) {
+      open.delete(target);
+      continue;
+    }
+    const inDay = new Set(target.items.map((i) => i.e.id));
+    const minutes = target.day.exercises.map(rxOf);
+    const fits = (e: ExerciseInput) => !input.sessionMinutes || estimateMinutes([...minutes, { mode: e.mode, sets: 2, reps: "10" }]) <= input.sessionMinutes;
+    const ok = (e: ExerciseInput) =>
+      fitsTrack(e, track) && !inDay.has(e.id) && !e.loadedAreas.some((a) => limited.has(a)) && fits(e) && (target.day.intensity === "high" || !isMaxEffort(e));
+    let pick: ExerciseInput | undefined;
+    let role: Attribute = TEMPLATES[target.day.template].focus;
+    if (track === "weight_room") {
+      const volume = volumeOf(gymDays);
+      const groups = [...themeOf(target.day.template)].sort((a, b) => volume[a] - volume[b]);
+      for (const reuse of [false, true]) {
+        for (const g of groups) {
+          const options = pool
+            .filter((e) => ok(e) && primaryGroup(e.muscles) === g && (reuse || !used.has(e.id)) && e.pattern !== "mobility")
+            // lighter lifts first: this is accessory work, the heavy lifting is already in the day
+            .sort((x, y) => Number(isHeavy(x)) - Number(isHeavy(y)) || x.name.localeCompare(y.name));
+          if (options.length === 0) continue;
+          pick = options[(week - 1 + (input.variation ?? 0)) % Math.min(3, options.length)];
+          break;
+        }
+        if (pick) break;
+      }
+      role = "strength";
+    } else {
+      const wanted: Attribute[] = [role, target.day.exercises.length % 2 === 0 ? "mobility" : "coordination"];
+      role = wanted[target.day.exercises.length % 2];
+      const options = pool
+        .filter((e) => ok(e) && !used.has(e.id) && e.attrs[role] >= 5)
+        .sort((x, y) => y.attrs[role] - x.attrs[role] || x.name.localeCompare(y.name));
+      if (options.length) pick = options[(week - 1 + (input.variation ?? 0)) % Math.min(4, options.length)];
+    }
+    if (!pick) {
+      open.delete(target);
+      continue;
+    }
+    addExercise(target, pick, role, input);
+    used.add(pick.id);
+  }
+}
+
+/**
+ * Even out sets across muscle groups over one gym cycle by adding a set where a group is behind and taking one
+ * away where it is far ahead. Returns the groups that still can't reach the band.
+ */
+function balanceVolume(days: WeekDay[], input: AssembleInput): MuscleGroup[] {
+  const rows = days.flatMap((w) => w.items.map((it, i) => ({ w, it, x: w.day.exercises[i] }))).filter((r) => r.it.block !== "warmup");
+  const roomFor = (w: WeekDay, x: AssembledExercise) =>
+    !input.sessionMinutes || estimateMinutes(w.day.exercises.map((y) => ({ ...rxOf(y), sets: y === x ? y.sets + 1 : y.sets }))) <= input.sessionMinutes;
+  for (let guard = 0; guard < 200; guard++) {
+    const volume = volumeOf(days);
+    const mean = MUSCLE_GROUPS.reduce((s, g) => s + volume[g], 0) / MUSCLE_GROUPS.length;
+    const sorted = [...MUSCLE_GROUPS].sort((a, b) => volume[a] - volume[b]);
+    const low = sorted.find((g) => volume[g] < mean * BALANCE_BAND.low);
+    const high = [...sorted].reverse().find((g) => volume[g] > mean * BALANCE_BAND.high);
+    if (!low && !high) return [];
+    const up = low
+      ? rows.filter((r) => primaryGroup(r.it.e.muscles) === low && r.x.sets < 6 && roomFor(r.w, r.x)).sort((a, b) => a.x.sets - b.x.sets)[0]
+      : undefined;
+    if (up) {
+      up.x.sets += 1;
+      continue;
+    }
+    const heavyGroup = high ?? sorted[sorted.length - 1];
+    const down = rows
+      .filter((r) => (groupWeights(r.it.e.muscles)[heavyGroup] ?? 0) > 0 && r.x.sets > (r.it.block === "main" ? 3 : 2) && (!low || !(groupWeights(r.it.e.muscles)[low] ?? 0)))
+      .sort((a, b) => b.x.sets - a.x.sets)[0];
+    if (!down) break;
+    down.x.sets -= 1;
+  }
+  const volume = volumeOf(days);
+  const mean = MUSCLE_GROUPS.reduce((s, g) => s + volume[g], 0) / MUSCLE_GROUPS.length;
+  return MUSCLE_GROUPS.filter((g) => volume[g] < mean * BALANCE_BAND.low);
+}
+
+/** Derived values that depend on the finished exercise list. */
+function retitle(w: WeekDay, input: AssembleInput) {
+  const day = w.day;
+  day.title = focusLabel(day.setting, day.exercises.map((x, i) => ({ muscles: w.items[i].e.muscles, role: x.role, block: x.block, sets: x.sets })));
+  day.attributeProfile = aggregateProfile(day.exercises.map((x, i) => ({ attrs: w.items[i].e.attrs, sets: x.sets })));
+  day.patterns = uniq(day.exercises.map((x) => x.pattern).filter((p): p is MovementPattern => !!p));
+  day.estMinutes = estimateMinutes(day.exercises.map(rxOf));
+  day.why = input.notes[day.focus] ?? null;
 }
 
 /**
@@ -1144,8 +1237,7 @@ export function buildSingleSession(
   const weeks = Math.max(input.weeks ?? programLength({ start: input.startDate, target: input.target, deloadEvery: input.config.deloadEvery }), args.week);
   const wk = planWeeks({ start: input.startDate, weeks, target: input.target, deloadEvery: input.config.deloadEvery, deloadCarry: input.deloadCarry ?? 0 })[args.week - 1];
   const profile = computeEffectiveProfile({ base: input.base, phaseModifiers: input.phaseModifiers, emphasis: input.emphasis, periodization: wk.shift, plateau: input.plateau });
-  const off = offsetOf(input.startDate, args.dayNumber);
-  const date = addDays(wk.start, off);
+  const date = addDays(wk.start, 0);
   const pool = eligiblePool(input).filter((e) => fitsTrack(e, args.track));
   const ctx: WeekCtx = {
     week: args.week,
@@ -1164,15 +1256,17 @@ export function buildSingleSession(
   };
   const tpl = TEMPLATES[args.template];
   const roles = fillSlots(tpl, args.intensity, pool, ctx, null, date, input, args.track);
-  const adj = adjustForEvents(date, input.events, input.phase);
-  const { day } = finalizeDay({ week: args.week, off, date, tpl, track: args.track, dayIntensity: args.intensity, volume: args.volumePct, wk, roles, adj, input, level: input.level });
+  const built = finalizeDay({ week: args.week, dayNumber: args.dayNumber, date, tpl, track: args.track, dayIntensity: args.intensity, volume: args.volumePct, wk, roles, input, level: input.level });
+  fillSessions([built as WeekDay], eligiblePool(input), input, new Set([...args.usedElsewhere, ...built.items.map((i) => i.e.id)]), ctx.limited, args.week);
+  retitle(built as WeekDay, input);
+  const { day } = built;
   if (args.note) day.note = [args.note, day.note].filter(Boolean).join(" ");
   return day;
 }
 
 function finalizeDay(args: {
   week: number;
-  off: number;
+  dayNumber: number;
   date: string;
   tpl: TemplateDef;
   track: Track;
@@ -1180,7 +1274,6 @@ function finalizeDay(args: {
   volume: number;
   wk: WeekPlan;
   roles: { e: ExerciseInput; slot: SlotDef; goEasy: boolean; session: Track }[];
-  adj: DayAdjust;
   input: AssembleInput;
   level: ExperienceLevel | null;
 }): { day: AssembledDay; items: DayItem[] } {
@@ -1215,30 +1308,20 @@ function finalizeDay(args: {
       }
     }
   }
-  if (limit && limit >= 60 && args.dayIntensity !== "low") {
-    const minutes = () => estimateMinutes(exercises.map((x) => ({ mode: x.mode, sets: x.sets, reps: x.reps })));
-    const growable = () => exercises.filter((x) => (x.block === "main" || x.block === "secondary") && x.sets < 6 && x.mode !== "steady");
-    let guard = 0;
-    while (minutes() < limit * 0.75 && growable().length > 0 && guard++ < 12) {
-      const x = growable().sort((a, b) => a.sets - b.sets || a.order - b.order)[0];
-      x.sets += 1;
-    }
-  }
   const profile = aggregateProfile(roles.map((r, i) => ({ attrs: r.e.attrs, sets: exercises[i].sets })));
   const noteParts: string[] = [];
-  if (args.wk.deload) noteParts.push("Deload week: lighter on purpose.");
-  else if (args.wk.mode === "taper" || args.wk.mode === "peak") noteParts.push(`${args.wk.label}.`);
-  noteParts.push(...args.adj.reasons);
+  if (args.wk.deload) noteParts.push("Lighter cycle: easier on purpose.");
+  else if (args.wk.mode === "taper") noteParts.push("Taper: short and sharp.");
+  else if (args.wk.mode === "peak") noteParts.push("Peak: turning strength into speed.");
   if (input.lighten && args.date < input.lighten.until && tpl.intensity !== "low") noteParts.push(input.lighten.reason);
   const focus = tpl.focus;
   const day: AssembledDay = {
     weekNumber: args.week,
-    dayNumber: dayNumberOf(input.startDate, args.off),
+    dayNumber: args.dayNumber,
     date: args.date,
     setting: args.track,
     template: tpl.id,
-    // Which room/track this is is already obvious from the tab and icon it's shown under; the UI adds
-    // "Day N" (its order in the week) in front of this when it displays the session.
+    // replaced by the derived focus label once the exercise list is final
     title: tpl.label,
     focus,
     intensity: args.dayIntensity,
@@ -1270,7 +1353,7 @@ export function validateProgram(result: AssembleResult, input: AssembleInput): V
     const summary = result.summaries.find((s) => s.week === w)!;
     const plan = summary.plan;
     const seen = new Map<string, number>();
-    for (const d of wd) for (const x of d.exercises) if (x.block !== "warmup" && !(d.intensity === "low" && x.pattern === "mobility")) seen.set(x.exerciseId, (seen.get(x.exerciseId) ?? 0) + 1);
+    for (const d of wd) for (const x of d.exercises) if (x.block !== "warmup" && x.block !== "accessory" && !(d.intensity === "low" && x.pattern === "mobility")) seen.set(x.exerciseId, (seen.get(x.exerciseId) ?? 0) + 1);
     // With an area flagged, most of that region's drills are excluded and the remaining pool can be
     // too thin to avoid a repeat; that trade-off is accepted rather than dropping the session.
     // (with home or bodyweight gear the gym pool is too thin to never repeat a drill inside a week)
@@ -1285,9 +1368,6 @@ export function validateProgram(result: AssembleResult, input: AssembleInput): V
     const highAll = wd.filter((d) => d.intensity === "high").length;
     if (highAll > maxHigh) v.push({ rule: "high-cap", detail: `week ${w}: ${highAll} high sessions across gym and field > cap ${maxHigh}` });
     if (plan.deload && wd.some((d) => d.intensity === "high")) v.push({ rule: "deload-has-high", detail: `week ${w}: deload week contains a high-intensity day` });
-    const fieldN = wd.filter((d) => d.setting === "field").length;
-    if (fieldN > (plan.deload ? FIELD_SESSIONS_DELOAD_WEEK : FIELD_SESSIONS_PER_WEEK + 1)) v.push({ rule: "field-sessions", detail: `week ${w}: ${fieldN} field sessions` });
-
     if (wd.length >= 3 && !plan.deload && cfg.maxSessionIntensity !== "low") {
       for (const attr of ATTRIBUTES) {
         const covered = wd.some((d) => d.exercises.some((x) => byId.get(x.exerciseId)!.attrs[attr] >= 5));
@@ -1323,9 +1403,10 @@ export function validateProgram(result: AssembleResult, input: AssembleInput): V
   // personalization constraints
   const access = TIER_RANK[input.equipmentAccess ?? "full_gym"];
   const lvl = LEVEL_RANK[input.level ?? "intermediate"];
-  if (input.maxSessions) for (const w of weeksSeen) {
-    const n = Math.max(result.days.filter((d) => d.weekNumber === w && d.setting === "weight_room").length, result.days.filter((d) => d.weekNumber === w && d.setting === "field").length);
-    if (n > input.maxSessions) v.push({ rule: "days-per-week", detail: `week ${w}: ${n} sessions in a track > ${input.maxSessions} available days` });
+  for (const w of weeksSeen) for (const track of ["weight_room", "field"] as Track[]) {
+    const want = input.days?.[track];
+    const n = result.days.filter((d) => d.weekNumber === w && d.setting === track).length + (input.fixed ?? []).filter((f) => f.week === w && trackOfFixed(f) === track).length;
+    if (want && n !== want) v.push({ rule: "day-count", detail: `cycle ${w}: ${n} ${track} days, expected ${want}` });
   }
   for (const d of result.days) {
     if (input.sessionMinutes && d.estMinutes > input.sessionMinutes + 10) v.push({ rule: "session-length", detail: `${d.date} ${d.template} ~${d.estMinutes} min > ${input.sessionMinutes}` });
@@ -1337,8 +1418,6 @@ export function validateProgram(result: AssembleResult, input: AssembleInput): V
       if (e.pattern === "rotational" && !input.rotational) v.push({ rule: "rotational", detail: `${e.name} used for a non-rotational position` });
       if (!x.goEasy && e.loadedAreas.some((a) => limited.has(a))) v.push({ rule: "limitation", detail: `${e.name} loads a flagged area without go-easy` });
     }
-    if (input.events.some((ev) => ev.type === "game" && ev.date === d.date) && ["in_season", "pre_season"].includes(input.phase)) v.push({ rule: "game-day-session", detail: `session on game day ${d.date}` });
-    if (["in_season", "pre_season"].includes(input.phase) && input.events.some((ev) => ev.type === "game" && ev.date === addDays(d.date, 1)) && d.intensity !== "low") v.push({ rule: "pre-game-hard", detail: `${d.intensity} session the day before a game (${d.date})` });
   }
   return v;
 }

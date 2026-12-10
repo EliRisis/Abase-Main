@@ -1,45 +1,46 @@
-// Which weekdays an athlete trains on. `training_days` is stored as ISO weekdays (1 = Mon ... 7 = Sun),
-// unique and ascending, on both `profiles` (the athlete's standing preference) and `user_programs`
-// (a snapshot of what the block was built with, same idea as `days_per_week`). This module is the one
-// place that knows the preselected spread for a given day count and reads/writes that array shape.
-import { addDays, isoWeekdayOf } from "./periodization";
+// The rolling day cycle: each track runs Day 1..N, and the pointer moves only after a day is marked completed
+// (the next calendar date, or straight away with "Go to next day"). Nothing here knows about weekdays.
+import type { Tables } from "../database.types";
 
-/** Preselected spread shown for each day count, so most people just tap Continue. Mon=1 ... Sun=7. */
-export const DEFAULT_TRAINING_DAYS: Record<number, number[]> = {
-  2: [2, 5], // Tue, Fri
-  3: [1, 3, 5], // Mon, Wed, Fri
-  4: [1, 2, 4, 5], // Mon, Tue, Thu, Fri
-  5: [1, 2, 3, 5, 6], // Mon, Tue, Wed, Fri, Sat
-  6: [1, 2, 3, 4, 5, 6], // Mon-Sat
-};
+export type Track = "weight_room" | "field";
+export const TRACKS: Track[] = ["weight_room", "field"];
+
 export const MIN_TRAINING_DAYS = 2;
-
 export const MAX_TRAINING_DAYS = 6;
+export const DEFAULT_GYM_DAYS = 3;
+export const DEFAULT_FIELD_DAYS = 3;
 
-/** The chip row's default selection for a day count outside 2-6 falls back to the closest in-range spread. */
-export function defaultTrainingDays(count: number): number[] {
-  const n = Math.max(MIN_TRAINING_DAYS, Math.min(MAX_TRAINING_DAYS, Math.round(count)));
-  return DEFAULT_TRAINING_DAYS[n] ?? DEFAULT_TRAINING_DAYS[4];
+export const clampDays = (n: number): number => Math.max(MIN_TRAINING_DAYS, Math.min(MAX_TRAINING_DAYS, Math.round(n)));
+
+export interface Pointer {
+  cycle: number;
+  day: number;
+  /** Date the current day was marked completed, or null while it is still to do. */
+  doneOn: string | null;
 }
 
-/** Unique, ascending, ISO-weekday values only. What gets written to `training_days` columns. */
-export function normalizeTrainingDays(days: number[]): number[] {
-  return [...new Set(days.filter((d) => Number.isInteger(d) && d >= 1 && d <= 7))].sort((a, b) => a - b);
+type ProgramPointers = Pick<Tables<"user_programs">, "gym_days" | "field_days" | "gym_cycle" | "gym_day" | "gym_done_on" | "field_cycle" | "field_day" | "field_done_on">;
+
+export const daysIn = (p: ProgramPointers, track: Track): number => (track === "field" ? p.field_days : p.gym_days) ?? DEFAULT_GYM_DAYS;
+
+export function pointerOf(p: ProgramPointers, track: Track): Pointer {
+  return track === "field" ? { cycle: p.field_cycle, day: p.field_day, doneOn: p.field_done_on } : { cycle: p.gym_cycle, day: p.gym_day, doneOn: p.gym_done_on };
 }
 
-/** The week strip pages through this many Sun-Sat calendar weeks, starting at the current one. */
-export const WEEK_STRIP_WEEKS = 4;
-
-/** The Sunday that starts the calendar week containing `iso` (Sun-Sat, distinct from the block's own week numbering). */
-export function sundayOf(iso: string): string {
-  const dow = isoWeekdayOf(iso); // Mon=1 ... Sun=7
-  return addDays(iso, dow === 7 ? 0 : -dow);
+export function pointerColumns(track: Track, p: Pointer) {
+  return track === "field" ? { field_cycle: p.cycle, field_day: p.day, field_done_on: p.doneOn } : { gym_cycle: p.cycle, gym_day: p.day, gym_done_on: p.doneOn };
 }
 
-/** e.g. "Tuesday" (renders as "TUESDAY" via the text-display/text-label uppercase styles). */
-export function weekdayLabel(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+/** The day after this one: Day N is followed by Day 1 of the next cycle. */
+export function nextPointer(p: Pointer, count: number): Pointer {
+  return p.day >= count ? { cycle: p.cycle + 1, day: 1, doneOn: null } : { cycle: p.cycle, day: p.day + 1, doneOn: null };
 }
+
+/** A completed day gives way to the next one on the following calendar date. An unfinished day never moves. */
+export const isDue = (p: Pointer, today: string): boolean => p.doneOn !== null && p.doneOn < today;
+
+/** Is (cycle, day) before the pointer, i.e. already behind the athlete? */
+export const isBehind = (cycle: number, day: number, p: Pointer): boolean => cycle < p.cycle || (cycle === p.cycle && day < p.day);
 
 /** e.g. "Sep 27". */
 export function monthDayLabel(iso: string): string {

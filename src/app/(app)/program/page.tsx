@@ -1,21 +1,18 @@
 import { PositionIcon } from "@/components/icons/app-icon";
-import { CalendarRange, Flag, HeartPulse, Target, TrendingUp } from "@/components/icons";
+import { Flag, HeartPulse, Target, TrendingUp } from "@/components/icons";
 import Link from "next/link";
 import { AttributeBars } from "@/components/program/attribute-bars";
-import { EditDaysButton } from "@/components/program/edit-days-button";
 import { NewBlockForm, ProgramControls } from "@/components/program/program-controls";
 import { ShowMoreWeeks } from "@/components/session/show-more-weeks";
 import { TrackTabs } from "@/components/session/track-tabs";
 import { SessionExercises, type ExerciseLine } from "@/components/session/session-exercises";
 import { SessionIcon } from "@/components/session/session-ui";
-import { WeekStrip, type StripDay } from "@/components/session/week-strip";
 import { requireOnboardedProfile } from "@/lib/auth/require-profile";
-import { loadAthlete } from "@/lib/program/data";
-import { addDays, diffDays, programDayDate, programPosition } from "@/lib/program/periodization";
-import { defaultTrainingDays, monthDayLabel, sessionTitle, sundayOf, WEEK_STRIP_WEEKS } from "@/lib/program/schedule";
+import { diffDays } from "@/lib/program/periodization";
+import { isBehind, pointerOf, sessionTitle } from "@/lib/program/schedule";
 import { type Session } from "@/lib/program/sessions";
 import type { Track } from "@/lib/program/assembler";
-import type { DayExerciseRow } from "@/lib/program/service";
+import { loadReadyAthlete, type DayExerciseRow } from "@/lib/program/service";
 import { ATTRIBUTES, ATTRIBUTE_LABEL, BODY_AREA_LABEL, INTENSITY_LABEL, PHASE_LABEL, SIDE_LABEL } from "@/lib/training";
 import { cn } from "@/lib/utils";
 import type { Json, Tables, TrainingAttribute } from "@/lib/database.types";
@@ -31,12 +28,10 @@ interface Rationale {
 }
 
 const asRationale = (j: Json): Rationale => (j && typeof j === "object" && !Array.isArray(j) ? (j as unknown as Rationale) : {});
-const fmtShort = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-
 export default async function ProgramPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { welcome } = await searchParams;
   const { supabase, user, profile } = await requireOnboardedProfile();
-  const athlete = await loadAthlete(supabase, user.id);
+  const athlete = await loadReadyAthlete(supabase, user.id);
   const program = athlete?.activeProgram ?? null;
   const [{ data: sportPositions }, { count: archivedCount }] = await Promise.all([
     supabase.from("positions").select("id, name, slug").eq("sport_id", profile.sport_id ?? "").order("name"),
@@ -48,8 +43,8 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
     secondaryPositionId: program ? program.secondary_position_id : profile.secondary_position_id,
     level: program?.level ?? profile.level,
     equipmentAccess: program?.equipment_access ?? profile.equipment_access,
-    daysPerWeek: program?.days_per_week ?? profile.days_per_week ?? program?.sessions_per_week ?? null,
-    trainingDays: (program ? program.training_days : profile.training_days) ?? null,
+    gymDays: program?.gym_days ?? profile.gym_days,
+    fieldDays: program?.field_days ?? profile.field_days,
     sessionMinutes: program?.session_minutes ?? profile.session_minutes,
   };
   const nameOf = (id: string | null) => positions.find((p) => p.id === id)?.name ?? "your position";
@@ -68,7 +63,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
         <div>
           <h1 className="text-display">Your Program</h1>
           <p className="mt-2 text-body text-muted">
-            A weekly plan built around what your position needs, split into the weight room, the field and recovery.
+            A plan built around what your position needs, split into the weight room, the field and recovery.
           </p>
         </div>
         <NewBlockForm positions={positions} defaults={defaults} currentPhase={profile.training_phase} current={null} />
@@ -81,13 +76,12 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
   }
 
   const today = athlete.today;
-  const pos = programPosition(program.started_on, today, program.weeks);
   const rationale = asRationale(program.rationale);
-  const weekNote = rationale.weeks?.find((w) => w.week === pos.week)?.note ?? null;
+  const cycle = program.gym_cycle;
+  const weekNote = rationale.weeks?.find((w) => w.week === cycle)?.note ?? null;
   const positionName = rationale.position ?? "your position";
   const emphasisAttrs = program.emphasis_attributes as TrainingAttribute[];
-  const current = { phase: program.phase, week: Math.min(pos.week, program.weeks), weeks: program.weeks, finished: pos.finished };
-  const trainingDays = defaults.trainingDays ?? defaultTrainingDays(defaults.daysPerWeek ?? 4);
+  const current = { phase: program.phase, cycle };
 
   const controls = (
     <ProgramControls
@@ -97,38 +91,23 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
       focus={emphasisAttrs}
       current={current}
       archivedCount={archivedCount ?? 0}
-      summary={`${nameOf(defaults.positionId)}${defaults.secondaryPositionId ? ` + ${nameOf(defaults.secondaryPositionId)}` : ""} · ${PHASE_LABEL[program.phase]}${defaults.daysPerWeek ? ` · ${defaults.daysPerWeek} days` : ""}${defaults.sessionMinutes ? ` · ${defaults.sessionMinutes} min` : ""}`}
+      summary={`${nameOf(defaults.positionId)}${defaults.secondaryPositionId ? ` + ${nameOf(defaults.secondaryPositionId)}` : ""} · ${PHASE_LABEL[program.phase]}${defaults.gymDays ? ` · ${defaults.gymDays} gym, ${defaults.fieldDays} field days` : ""}${defaults.sessionMinutes ? ` · ${defaults.sessionMinutes} min` : ""}`}
     />
   );
 
-  if (pos.finished) {
-    return (
-      <div className="flex flex-col gap-page">
-        <h1 className="text-display">Your Program</h1>
-        <div className="flex flex-col items-center gap-3 rounded-card border border-dashed border-border p-10 text-center">
-          <CalendarRange size={32} className="text-primary-text" />
-          <p className="text-heading">You finished this {program.weeks}-week block</p>
-          <p className="text-body text-muted">Start the next one. Your logged weights carry over, so your targets keep progressing.</p>
-        </div>
-        {controls}
-      </div>
-    );
-  }
-
-  // Everything from this week to the end of the block: the strip and the "Up next" list both read
-  // from it, so nothing before today is ever fetched, let alone shown.
+  // the current cycle of each track and everything after it
   const { data: blockRaw } = await supabase
     .from("user_program_days")
     .select("*, user_program_day_exercises(*, exercise:exercises(slug, movement_pattern, prescription_mode, description, equipment))")
     .eq("program_id", program.id)
-    .gte("week_number", pos.week)
+    .gte("week_number", Math.min(program.gym_cycle, program.field_cycle))
     .order("week_number")
     .order("day_number");
   const blockDays = ((blockRaw ?? []) as unknown as DayRow[]).map((d) => ({
     ...d,
     user_program_day_exercises: [...(d.user_program_day_exercises ?? [])].sort((a, b) => a.order_index - b.order_index),
   }));
-  const weekDays = blockDays.filter((d) => d.week_number === pos.week);
+  const weekDays = blockDays.filter((d) => d.week_number === (d.setting === "field" ? program.field_cycle : program.gym_cycle));
   const legacy = weekDays.length > 0 && weekDays.some((d) => !d.template);
 
   const dayIds = blockDays.map((d) => d.id);
@@ -136,7 +115,13 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
     ? await supabase.from("progress_logs").select("program_day_id, setting, completed_at").eq("user_id", user.id).in("program_day_id", dayIds)
     : { data: [] as { program_day_id: string | null; setting: Session | null; completed_at: string | null }[] };
   const dayLogs = (dayId: string) => (logs ?? []).filter((l) => l.program_day_id === dayId) as { setting: Session | null; completed_at: string | null }[];
-  const dayDone = (d: DayRow) => dayLogs(d.id).some((l) => l.completed_at);
+  const trackOf = (d: DayRow): Track => (d.setting === "field" ? "field" : "weight_room");
+  // done = completed in the log, or already behind the pointer; the current day also counts once marked completed
+  const dayDone = (d: DayRow) => {
+    const p = pointerOf(program, trackOf(d));
+    const isCurrent = d.week_number === p.cycle && d.day_number === p.day;
+    return isCurrent ? p.doneOn !== null : dayLogs(d.id).some((l) => l.completed_at) || isBehind(d.week_number, d.day_number, p);
+  };
 
   const lineFor = (r: DayExerciseRow): ExerciseLine => ({
     id: r.id,
@@ -163,60 +148,28 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
   // Plain-language reasons for what the program changed on its own (feedback, check-ins, logged weights)
   const adjustments = ((program.adjustments ?? []) as unknown as { kind: string; message: string }[]).filter((a) => a?.message);
 
-  const stripStart = sundayOf(today);
-  const stripEnd = addDays(stripStart, WEEK_STRIP_WEEKS * 7 - 1);
-  const weekRangeLabel = `${monthDayLabel(stripStart)} – ${monthDayLabel(addDays(stripStart, 6))}`;
-
   const trackPanel = (track: Track) => {
-    // Day N = this session's order within its own block week, for this track only.
-    const trackDays = blockDays
-      .filter((d) => d.setting === track)
-      .map((d) => ({ ...d, date: programDayDate(program.started_on, d.week_number, d.day_number) }));
-    const byWeek = new Map<number, typeof trackDays>();
-    for (const d of trackDays) byWeek.set(d.week_number, [...(byWeek.get(d.week_number) ?? []), d]);
-    for (const [w, rows] of byWeek) byWeek.set(w, [...rows].sort((a, b) => a.day_number - b.day_number));
-    const dayIndexOf = (d: DayRow) => (byWeek.get(d.week_number) ?? []).findIndex((x) => x.id === d.id) + 1;
-    const future = trackDays.filter((d) => d.date >= today).sort((a, b) => a.date.localeCompare(b.date));
-
-    const stripDays: StripDay[] = [];
-    for (let date = stripStart; date <= stripEnd; date = addDays(date, 1)) {
-      if (date < today) {
-        stripDays.push({ date, sessions: [], done: false, game: false, practice: false });
-        continue;
-      }
-      const sessions = future.filter((d) => d.date === date).map(() => (track === "field" ? ("field" as Session) : ("weight_room" as Session)));
-      const events = athlete.events.filter((e) => e.date === date);
-      const doneHere = future.filter((d) => d.date === date).every((d) => dayDone(d));
-      stripDays.push({
-        date,
-        sessions,
-        done: sessions.length > 0 && doneHere,
-        game: events.some((e) => e.type === "game"),
-        practice: events.some((e) => e.type === "practice"),
-        href: sessions.length ? `#${track}-day-${date}` : undefined,
-      });
-    }
-
-    const weeksPresent = [...new Set(future.map((d) => d.week_number))].sort((a, b) => a - b);
+    const p = pointerOf(program, track);
+    const rows = blockDays.filter((d) => d.setting === track && d.week_number >= p.cycle);
+    const cycles = [...new Set(rows.map((d) => d.week_number))].sort((a, b) => a - b);
     const groupLabel = (w: number) => {
-      if (w === pos.week) return "This week";
-      if (w === pos.week + 1) return "Next week";
-      const wk = rationale.weeks?.find((x) => x.week === w);
-      return `Week ${w}${wk?.deload ? " · Deload" : ""}`;
+      const lighter = rows.some((d) => d.week_number === w && d.deload) ? " · Lighter" : "";
+      return `${w === p.cycle ? "This cycle" : w === p.cycle + 1 ? "Next cycle" : `Cycle ${w}`}${lighter}`;
     };
-    const rowFor = (d: (typeof future)[number]) => {
+    const rowFor = (d: (typeof rows)[number]) => {
       const lines = d.user_program_day_exercises.map(lineFor);
       const done = dayDone(d);
-      const dateLabel = d.date === today ? "Today" : d.date === addDays(today, 1) ? "Tomorrow" : fmtShort(d.date);
+      const isCurrent = d.week_number === p.cycle && d.day_number === p.day;
       return (
-        <details key={d.id} id={`${track}-day-${d.date}`} className="group lip-card surface-card" open={d.date === today}>
+        <details key={d.id} className="group lip-card surface-card" open={isCurrent}>
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-4">
             <span className="flex flex-col">
               <span className="text-heading">
-                Day {dayIndexOf(d)} · {sessionTitle(d.title)}
+                Day {d.day_number} · {sessionTitle(d.title)}
               </span>
               <span className="mt-1 text-caption text-muted">
-                {dateLabel} · {INTENSITY_LABEL[d.intensity]}
+                {isCurrent ? "Up now · " : ""}
+                {INTENSITY_LABEL[d.intensity]}
                 {d.est_minutes ? ` · ~${d.est_minutes} min` : ""}
                 {done ? " · done" : ""}
               </span>
@@ -239,67 +192,33 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
         </details>
       );
     };
-
-    const shownWeeks = weeksPresent.slice(0, 2);
-    const restWeeks = weeksPresent.slice(2);
+    const group = (w: number) => {
+      const inCycle = rows.filter((d) => d.week_number === w);
+      return (
+        <div key={w} className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <p className="text-label text-foreground">{groupLabel(w)}</p>
+            <p className="text-label text-muted">
+              {inCycle.filter((d) => dayDone(d)).length} of {inCycle.length} done
+            </p>
+          </div>
+          {inCycle.map(rowFor)}
+        </div>
+      );
+    };
 
     return (
-      <div className="flex flex-col gap-section">
-        <WeekStrip days={stripDays} today={today} editDays={<EditDaysButton key="edit-days" trainingDays={trainingDays} />} />
-
-        <h2 className="text-label text-muted">Up next</h2>
-
-        {!legacy && (
-          <section className="flex flex-col gap-section" aria-label={`${track === "field" ? "Field" : "Gym"} sessions`}>
-            {future.length === 0 && <p className="text-body text-muted">No more {track === "field" ? "field / court" : "gym"} sessions in this block.</p>}
-            <ShowMoreWeeks
-              initial={
-                <>
-                  {shownWeeks.map((w) => {
-                    const rows = future.filter((d) => d.week_number === w);
-                    const doneCount = rows.filter((d) => dayDone(d)).length;
-                    return (
-                      <div key={w} className="flex flex-col gap-2">
-                        <div className="flex items-center justify-between">
-                          <p className="text-label text-foreground">{groupLabel(w)}</p>
-                          <p className="text-label text-muted">
-                            {doneCount} of {rows.length} done
-                          </p>
-                        </div>
-                        {rows.map(rowFor)}
-                      </div>
-                    );
-                  })}
-                </>
-              }
-              more={
-                <>
-                  {restWeeks.map((w) => {
-                    const rows = future.filter((d) => d.week_number === w);
-                    const doneCount = rows.filter((d) => dayDone(d)).length;
-                    return (
-                      <div key={w} className="flex flex-col gap-2">
-                        <div className="flex items-center justify-between">
-                          <p className="text-label text-foreground">{groupLabel(w)}</p>
-                          <p className="text-label text-muted">
-                            {doneCount} of {rows.length} done
-                          </p>
-                        </div>
-                        {rows.map(rowFor)}
-                      </div>
-                    );
-                  })}
-                </>
-              }
-            />
-          </section>
+      <section className="flex flex-col gap-section" aria-label={`${track === "field" ? "Field" : "Gym"} days`}>
+        {legacy ? null : rows.length === 0 ? (
+          <p className="text-body text-muted">No {track === "field" ? "field / court" : "gym"} days yet.</p>
+        ) : (
+          <ShowMoreWeeks initial={cycles.slice(0, 1).map(group)} more={cycles.slice(1).map(group)} />
         )}
-      </div>
+      </section>
     );
   };
 
-  const hasSessionToday = (t: Track) => blockDays.some((d) => d.setting === t && d.week_number === pos.week && d.day_number === pos.dayNumber);
-  const defaultTrack: Track = hasSessionToday("weight_room") ? "weight_room" : hasSessionToday("field") ? "field" : "weight_room";
+  const defaultTrack: Track = program.gym_done_on && !program.field_done_on ? "field" : "weight_room";
 
   return (
     <div className="flex flex-col gap-page">
@@ -311,12 +230,12 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
 
       <div>
         <p className="text-label text-primary-text">
-          {PHASE_LABEL[program.phase]} · {weekRangeLabel}
+          {PHASE_LABEL[program.phase]}
         </p>
         <div className="mt-2 flex items-center gap-3">
           <h1 className="text-display">
-            Week {pos.week} of {program.weeks}
-            {deloadWeek ? " · Deload" : ""}
+            Cycle {cycle}
+            {deloadWeek ? " · Lighter" : ""}
           </h1>
           {primarySlug && (
             <span className="flex items-center gap-1">
@@ -331,7 +250,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
 
       {legacy && (
         <div className="flex flex-col gap-2 rounded-card border border-warning/60 p-card-sm">
-          <p className="text-heading">This week was built with the older builder</p>
+          <p className="text-heading">This cycle was built with the older builder</p>
           <p className="text-caption text-muted">Start a new training block to get position-scored exercises, separate weight-room and field sessions, progressive targets and calendar-aware lightening. Your current program is archived, not deleted.</p>
         </div>
       )}
@@ -350,7 +269,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
       <div className="flex flex-col gap-2">
         {deloadWeek && (
           <Notice icon={<TrendingUp size={15} />} tone="primary">
-            Deload week: lighter on purpose, so your body absorbs the last few weeks of training.
+            Lighter cycle: easier on purpose, so your body absorbs the training before it.
           </Notice>
         )}
         {weekNote && !deloadWeek && (
@@ -386,10 +305,10 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
       <TrackTabs defaultTrack={defaultTrack} field={trackPanel("field")} gym={trackPanel("weight_room")} />
 
       <section className="flex flex-col gap-3 surface-card p-card">
-        <h2 className="text-heading">What this week trains</h2>
+        <h2 className="text-heading">What this cycle trains</h2>
         <AttributeBars values={weekProfile} highlight={emphasisAttrs} />
         <details className="text-caption text-muted">
-          <summary className="hit-44 cursor-pointer text-label text-foreground">How your week was built</summary>
+          <summary className="hit-44 cursor-pointer text-label text-foreground">How your cycle was built</summary>
           <p className="mt-2">
             Your needs profile starts from what a {positionName.toLowerCase()} needs, shifts for {PHASE_LABEL[program.phase].toLowerCase()}, and adds extra focus to the areas you picked. Every area stays in the plan.
           </p>

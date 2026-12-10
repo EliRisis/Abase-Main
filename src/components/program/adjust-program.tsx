@@ -22,7 +22,7 @@ export function AdjustProgram({
   onDone,
 }: {
   positions: PositionOption[];
-  initial: { positionId: string; secondaryId: string | null; phase: TrainingPhase; focus: TrainingAttribute[]; trainingDays: number[] };
+  initial: { positionId: string; secondaryId: string | null; phase: TrainingPhase; focus: TrainingAttribute[]; gymDays: number; fieldDays: number };
   onDone: () => void;
 }) {
   const [state, formAction, isPending] = useActionState(adjustProgramAction, initialState);
@@ -30,7 +30,8 @@ export function AdjustProgram({
   const [secondaryId, setSecondaryId] = useState<string | null>(initial.secondaryId);
   const [phase, setPhase] = useState<TrainingPhase>(initial.phase);
   const [focus, setFocus] = useState<TrainingAttribute[]>(initial.focus);
-  const [trainingDays, setTrainingDays] = useState<number[]>(initial.trainingDays);
+  const [gymDays, setGymDays] = useState(initial.gymDays);
+  const [fieldDays, setFieldDays] = useState(initial.fieldDays);
   const [clientError, setClientError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -46,7 +47,8 @@ export function AdjustProgram({
     secondaryId !== initial.secondaryId ||
     phase !== initial.phase ||
     focus.join() !== initial.focus.join() ||
-    trainingDays.join() !== initial.trainingDays.join();
+    gymDays !== initial.gymDays ||
+    fieldDays !== initial.fieldDays;
 
   function validate(e: React.FormEvent<HTMLFormElement>) {
     // The rest is checked by the action (same zod schema), whose error shows below the form.
@@ -60,7 +62,7 @@ export function AdjustProgram({
       <div>
         <h2 className="text-heading">Adjust program</h2>
         <p className="mt-1 text-caption text-muted">
-          Applied instantly to the days still ahead. Sessions you have done, started or missed stay exactly as they are, and your logged weights keep driving your targets.
+          Applied instantly to the days still ahead. Sessions you have done or started stay exactly as they are, and your logged weights keep driving your targets.
         </p>
       </div>
 
@@ -72,7 +74,7 @@ export function AdjustProgram({
         <input type="hidden" name="phase" value={phase} />
       </div>
 
-      <DaysPerWeek value={trainingDays} onChange={setTrainingDays} keep={initial.trainingDays} />
+      <DaysPerWeek gym={gymDays} field={fieldDays} onGym={setGymDays} onField={setFieldDays} />
 
       <FocusPicker focus={focus} setFocus={setFocus} />
 

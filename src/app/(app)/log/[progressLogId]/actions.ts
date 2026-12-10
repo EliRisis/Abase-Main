@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { completeAsPrescribed, submitSessionFeedback } from "@/lib/program/service";
+import { completeAsPrescribed, markDayDoneForLog, submitSessionFeedback } from "@/lib/program/service";
 import { createClient } from "@/lib/supabase/server";
 import { sessionFeedbackSchema } from "@/lib/validations/program";
 import type { TablesUpdate } from "@/lib/database.types";
@@ -79,6 +79,7 @@ export async function finishWorkoutAction(progressLogId: string) {
     .eq("user_id", user.id);
 
   if (error) throw new Error(error.message);
+  await markDayDoneForLog(supabase, user.id, progressLogId);
 
   revalidatePath("/dashboard");
   revalidatePath("/today");

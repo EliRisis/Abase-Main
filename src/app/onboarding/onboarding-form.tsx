@@ -10,7 +10,7 @@ import { FocusPicker } from "@/components/program/program-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { defaultTrainingDays } from "@/lib/program/schedule";
+import { DEFAULT_FIELD_DAYS, DEFAULT_GYM_DAYS } from "@/lib/program/schedule";
 import { cn } from "@/lib/utils";
 import type { Tables, TrainingAttribute } from "@/lib/database.types";
 
@@ -53,7 +53,8 @@ export function OnboardingForm({
   const [positionId, setPositionId] = useState<string | null>(null);
   const [level, setLevel] = useState<string | null>(null);
   const [focus, setFocus] = useState<TrainingAttribute[]>([]);
-  const [trainingDays, setTrainingDays] = useState<number[]>(defaultTrainingDays(4));
+  const [gymDays, setGymDays] = useState(DEFAULT_GYM_DAYS);
+  const [fieldDays, setFieldDays] = useState(DEFAULT_FIELD_DAYS);
 
   const positionsForSport = useMemo(
     () => positions.filter((p) => p.sport_id === sportId),
@@ -66,7 +67,7 @@ export function OnboardingForm({
     { key: "position", label: "Position", valid: !!positionId },
     { key: "level", label: "Level", valid: !!level },
     { key: "focus", label: "Focus", valid: true },
-    { key: "days", label: "Days", valid: trainingDays.length >= 2 },
+    { key: "days", label: "Days", valid: true },
   ];
   const isLastStep = step === steps.length - 1;
   const canAdvance = steps[step].valid;
@@ -260,9 +261,9 @@ export function OnboardingForm({
           <div className="flex flex-col gap-2">
             <h1 className="text-title">How many days a week?</h1>
             <p className="mb-4 text-body text-muted">
-              Your program puts a session on each, spread across the week. You can move a week&apos;s days later.
+              Pick them separately. You can change either one later on the Program tab.
             </p>
-            <DaysPerWeek value={trainingDays} onChange={setTrainingDays} label="Training days" />
+            <DaysPerWeek gym={gymDays} field={fieldDays} onGym={setGymDays} onField={setFieldDays} />
           </div>
         )}
       </div>

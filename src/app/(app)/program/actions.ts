@@ -2,9 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { adjustProgramSchema, generateProgramSchema, readinessSchema, setPhaseSchema, setTrainingDaysSchema, timezoneSchema } from "@/lib/validations/program";
+import { adjustProgramSchema, generateProgramSchema, readinessSchema, setPhaseSchema, timezoneSchema } from "@/lib/validations/program";
 import { rebuildProgram, startNewBlock, startProgramDay, swapDayToLighter } from "@/lib/program/service";
-import { loadAthlete } from "@/lib/program/data";
 import { createClient } from "@/lib/supabase/server";
 import type { IntensityLevel, ModuleCategory } from "@/lib/database.types";
 
@@ -33,12 +32,12 @@ export async function generateProgramAction(_prev: ActionResult, formData: FormD
   const parsed = generateProgramSchema.safeParse({
     phase: formData.get("phase"),
     emphasis: formData.getAll("emphasis").map(String).filter(Boolean),
-    sessionsPerWeek: formData.get("sessionsPerWeek") || undefined,
     positionId: formData.get("positionId"),
     secondaryPositionId: formData.get("secondaryPositionId"),
     level: formData.get("level"),
     equipmentAccess: formData.get("equipmentAccess"),
-    trainingDays: formData.getAll("trainingDays"),
+    gymDays: formData.get("gymDays"),
+    fieldDays: formData.get("fieldDays"),
     sessionMinutes: formData.get("sessionMinutes"),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -54,12 +53,12 @@ export async function generateProgramAction(_prev: ActionResult, formData: FormD
   const result = await startNewBlock(supabase, user.id, {
     phase: d.phase,
     emphasis: d.emphasis,
-    sessionsPerWeek: d.sessionsPerWeek,
     positionId: d.positionId,
     secondaryPositionId: d.secondaryPositionId,
     level: d.level,
     equipmentAccess: d.equipmentAccess,
-    trainingDays: d.trainingDays,
+    gymDays: d.gymDays,
+    fieldDays: d.fieldDays,
     sessionMinutes: d.sessionMinutes,
   }, formData.get("confirmArchive") === "yes");
   if (!result.ok) return { error: result.error };
@@ -86,7 +85,8 @@ export async function adjustProgramAction(_prev: ActionResult, formData: FormDat
     phase: formData.get("phase"),
     positionId: formData.get("positionId"),
     secondaryPositionId: formData.get("secondaryPositionId"),
-    trainingDays: formData.getAll("trainingDays"),
+    gymDays: formData.get("gymDays"),
+    fieldDays: formData.get("fieldDays"),
     emphasis: formData.getAll("emphasis").map(String).filter(Boolean),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
@@ -99,7 +99,7 @@ export async function adjustProgramAction(_prev: ActionResult, formData: FormDat
   const { data: active } = await supabase.from("user_programs").select("id").eq("user_id", user.id).eq("status", "active").maybeSingle();
   if (!active) return { error: "There is no running program to adjust. Start a new block instead." };
 
-  const result = await rebuildProgram(supabase, user.id, { phase: d.phase, emphasis: d.emphasis, positionId: d.positionId, secondaryPositionId: d.secondaryPositionId, trainingDays: d.trainingDays });
+  const result = await rebuildProgram(supabase, user.id, { phase: d.phase, emphasis: d.emphasis, positionId: d.positionId, secondaryPositionId: d.secondaryPositionId, gymDays: d.gymDays, fieldDays: d.fieldDays });
   if (!result.ok) return { error: result.error };
   refresh();
   return { success: true };
@@ -225,19 +225,3 @@ export async function syncTimezoneAction(timezone: string): Promise<void> {
   await supabase.from("profiles").update({ timezone: parsed.data }).eq("id", user.id);
 }
 
-/**
- * "Edit days": reschedule the active program's still-upcoming sessions onto a new weekday pattern.
- * Content and order are kept; only which day each falls on changes, and a track that now has fewer
- * days than it did drops its last session(s) of the affected weeks. Past and completed sessions never move.
- */
-export async function setTrainingDaysAction(_prev: ActionResult, formData: FormData): Promise<ActionResult> {
-  const parsed = setTrainingDaysSchema.safeParse({ trainingDays: formData.getAll("trainingDays") });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
-  const { supabase, user } = await requireUser();
-  const athlete = await loadAthlete(supabase, user.id);
-  if (!athlete) return { error: "Profile not found." };
-  const { error } = await supabase.rpc("set_training_days", { p_training_days: parsed.data.trainingDays, p_today: athlete.today });
-  if (error) return { error: error.message };
-  refresh();
-  return { success: true };
-}

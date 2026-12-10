@@ -16,7 +16,6 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { WEEKDAY_LABELS } from "@/lib/plan-schedule";
 import type { Tables } from "@/lib/database.types";
 
 const REST = "rest";
@@ -72,7 +71,7 @@ export function ScheduleEditor({
       {weekNumbers.map((w) => (
         <TabsContent key={w} value={String(w)}>
           <div className="flex flex-col gap-2">
-            {WEEKDAY_LABELS.map((label, i) => {
+            {Array.from({ length: 7 }, (_, i) => `Day ${i + 1}`).map((label, i) => {
               const day = i + 1;
               const value = entries.get(`${w}-${day}`) ?? REST;
               return (

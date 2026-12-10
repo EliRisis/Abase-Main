@@ -1,6 +1,6 @@
 # Day cycle, Today screen and exercise volume: design
 
-Date: 2026-12-09. Status: waiting for approval.
+Date: 2026-12-09. Status: approved with the owner's change to the day rule.
 
 ## Intent
 
@@ -8,7 +8,7 @@ Weekday scheduling goes away. Training becomes a rolling Day 1, Day 2, ... Day N
 
 ## Decided by the owner
 
-1. Day N moves forward on the first app open of each new calendar date, whether or not anything was trained. Opening again the same date changes nothing. Missed dates are not made up.
+1. Day N moves forward only after the athlete marks the workout completed. Every day has a "Workout completed" button at the bottom (finishing a logged session counts too). Today then shows a "Workout completed" screen over the blurred workout, with a "Go to next day" button. Otherwise the next day appears on the next calendar date. An unmarked workout stays up, however many dates pass.
 2. After the last Day N comes Day 1.
 3. Gym and field each have their own day count, chosen separately in onboarding, and their own pointer.
 4. Today is a single day view. Arrows or swipe browse neighbouring days read only. Only the Program tab shows the whole plan.
@@ -46,15 +46,14 @@ The owner left the how to the builder, so A is the builder's pick.
 ## Builder's calls (check these)
 
 ### The pointer
-- Stored on the program: gym day count, field day count, current cycle and day for each track, and the last date it advanced.
-- A database function advances it once per new date, so two tabs cannot advance twice. The date is the athlete's own time zone, already saved on the profile.
-- It runs from anywhere in the app, so opening on Progress counts too.
-- A new program starts at Day 1 on the day it is built.
+- Stored on the program, per track: day count, current cycle, current day, and the date it was completed.
+- Database functions complete, undo and advance it, so two tabs cannot advance twice. The date is the athlete's own time zone.
+- "Workout completed" without logged sets still records a completed session, so history and readiness see it. The completed screen has "Undo" for mis-taps.
 - Day counts are 2 to 6 for each track.
 
-### Blocks and lighter cycles
-- A block stays a set of cycles ending in a lighter one (every 4th in most seasons). With a 3 day cycle and daily opens, that lighter cycle arrives about every 12 days.
-- After the last cycle of a block, the next one is built automatically from the same settings and starts at Day 1. There is no "block finished" screen. "New block" stays for changing things.
+### Cycles and lighter cycles
+- Every 4th cycle in most seasons is lighter.
+- The program never ends: more cycles are built ahead as the athlete gets near the last one. There is no "block finished" screen. "New block" stays for changing things.
 
 ### Games, practices and target date
 - These stay real dates. They are applied to whichever day is up when it is shown and started: fewer sets and a note, or "Game day: no training".
@@ -64,7 +63,6 @@ The owner left the how to the builder, so A is the builder's pick.
 - Gym and Field tabs stay, since the tracks are independent. Each reads "Day 2 of 3" and "Today: Back and Chest".
 - Browsing another day hides Start, logging and swap.
 - The readiness check-in stays. The week strip and the "whole block" link go.
-- An unfinished session from an earlier date shows a "Resume" link.
 
 ### Program tab
 - Lists Day 1 to N for the current cycle for each track, with later cycles behind "show more". The week strip and "Edit days" go. Day counts change in "Adjust program".
@@ -83,7 +81,7 @@ The owner left the how to the builder, so A is the builder's pick.
 - Add roughly 20 upper body and arm accessories, since those groups are thin, and roughly 40 field drills across sprint mechanics, change of direction, jumps and throws, conditioning and mobility. Each is tagged like existing exercises and has a short description, with no video.
 
 ### Modules
-- A module's workouts become Day 1, 2, 3 in their existing order, and follow the same advance rule. The admin schedule editor says Day 1 to 7 instead of weekday names.
+- A module's workouts become Day 1, 2, 3 in their existing order. The next one not completed is up. The admin schedule editor says Day 1 to 7 instead of weekday names.
 
 ### Existing accounts and the database
 - First migration (adds only): pointer columns, new functions, new exercises. Safe while the old app is live.
@@ -93,7 +91,7 @@ The owner left the how to the builder, so A is the builder's pick.
 
 ## How we know it works
 
-- Tests for the advance rule: same date, next date, long gap, wrap at the end of a cycle and of a block.
+- Checks for the advance rule: not completed, completed same date, completed next date, manual next day, wrap at the end of a cycle.
 - Tests for balance and exercise counts across day counts, equipment levels and session lengths.
 - `npm run build`, `npm run lint`, `npm test` pass.
 - A walk through onboarding, Today, Program and one logged session in the browser.

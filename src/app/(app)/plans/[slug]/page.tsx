@@ -17,7 +17,6 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { WEEKDAY_LABELS } from "@/lib/plan-schedule";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables, TrainingSetting } from "@/lib/database.types";
 
@@ -202,23 +201,19 @@ export default async function PlanDetailPage({
           {weeks.map((w) => (
             <TabsContent key={w} value={String(w)}>
               <div className="flex flex-col gap-2">
-                {WEEKDAY_LABELS.map((label, i) => {
-                  const dayNumber = i + 1;
-                  const entry = byWeek
-                    .get(w)
-                    ?.find((pw) => pw.day_number === dayNumber);
+                {[...(byWeek.get(w) ?? [])].sort((a, b) => a.day_number - b.day_number).map((entry, i) => {
                   return (
                     <div
-                      key={dayNumber}
+                      key={entry.id}
                       className="surface-card flex items-center justify-between p-card-sm"
                     >
                       <div>
-                        <p className="text-label text-muted">{label}</p>
+                        <p className="text-label text-muted">Day {i + 1}</p>
                         <p className="text-heading mt-1">
-                          {entry ? entry.title ?? entry.workout?.name : "Rest day"}
+                          {entry.title ?? entry.workout?.name ?? "Rest day"}
                         </p>
                       </div>
-                      {entry?.workout && (
+                      {entry.workout && (
                         <div className="flex flex-col items-end gap-1 text-caption text-muted">
                           <span className="flex flex-wrap justify-end gap-1">
                             {(sessionsByWorkout.get(entry.workout.id) ?? []).map((st) => (

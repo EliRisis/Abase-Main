@@ -85,7 +85,7 @@ export default async function ProgressPage() {
                     <p className="text-heading">{log.day?.title ?? log.workout?.name ?? "Workout"}</p>
                     <p className="mt-1 text-caption text-muted">
                       {/* Program sessions have no module name: join only the parts that exist. */}
-                      {[log.setting ? SESSION_SHORT[log.setting] : null, log.plan?.name ?? log.user_plan?.plan?.name ?? null, log.week_number ? `Week ${log.week_number}` : null]
+                      {[log.setting ? SESSION_SHORT[log.setting] : null, log.plan?.name ?? log.user_plan?.plan?.name ?? null, log.week_number ? `${log.plan || log.user_plan ? "Week" : "Cycle"} ${log.week_number}` : null]
                         .filter(Boolean)
                         .join(" · ")}
                     </p>
