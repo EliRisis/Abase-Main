@@ -6,6 +6,7 @@ import { startProgramDayAction } from "../program/actions";
 import { completeDayAction, nextDayAction, undoCompleteDayAction } from "./actions";
 import { ReadinessCard } from "@/components/program/readiness-card";
 import { DaySwipe } from "@/components/session/day-swipe";
+import { ScrollIntoView } from "@/components/session/scroll-into-view";
 import { SessionCard } from "@/components/session/session-card";
 import type { ExerciseLine } from "@/components/session/session-exercises";
 import { TrackTabs } from "@/components/session/track-tabs";
@@ -209,21 +210,23 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                 {content}
               </div>
               <div className="absolute inset-0 flex items-start justify-center pt-12">
-                <div className="surface-card flex w-full max-w-xs flex-col items-center gap-3 p-card text-center" role="status">
-                  <CheckCircle2 size={40} className="text-primary-text" />
-                  <p className="text-title">Workout completed</p>
-                  <p className="text-body text-muted">Your next workout shows up tomorrow.</p>
-                  <form action={nextDayAction.bind(null, track)} className="w-full">
-                    <SubmitButton size="lg" className="w-full">
-                      Go to next day
-                    </SubmitButton>
-                  </form>
-                  <form action={undoCompleteDayAction.bind(null, track)}>
-                    <SubmitButton size="sm" variant="ghost">
-                      Undo
-                    </SubmitButton>
-                  </form>
-                </div>
+                <ScrollIntoView className="h-fit w-full max-w-xs">
+                  <div className="surface-card flex flex-col items-center gap-3 p-card text-center" role="status">
+                    <CheckCircle2 size={40} className="text-primary-text" />
+                    <p className="text-title">Workout completed</p>
+                    <p className="text-body text-muted">Your next workout shows up tomorrow.</p>
+                    <form action={nextDayAction.bind(null, track)} className="w-full">
+                      <SubmitButton size="lg" className="w-full">
+                        Go to next day
+                      </SubmitButton>
+                    </form>
+                    <form action={undoCompleteDayAction.bind(null, track)}>
+                      <SubmitButton size="sm" variant="ghost">
+                        Undo
+                      </SubmitButton>
+                    </form>
+                  </div>
+                </ScrollIntoView>
               </div>
             </div>
           ) : (
