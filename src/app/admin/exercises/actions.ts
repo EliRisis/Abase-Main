@@ -41,7 +41,7 @@ function parseForm(formData: FormData, requireConfirmation: boolean) {
     pattern: formData.get("pattern"),
     mode: formData.get("mode"),
     setting: formData.get("setting"),
-    equipmentTier: formData.get("equipmentTier"),
+    requiredEquipment: formData.get("requiredEquipment") ?? "",
     minLevel: formData.get("minLevel"),
     loadedAreas: formData.getAll("loadedAreas").map(String),
     positionIds: formData.getAll("positionIds").map(String),
@@ -84,7 +84,7 @@ function columns(parsed: { data: ReturnType<typeof exerciseSchema.parse>; tags: 
     movement_pattern: tags.pattern,
     prescription_mode: tags.mode,
     setting: tags.setting,
-    equipment_tier: tags.equipmentTier,
+    required_equipment: tags.requiredEquipment,
     min_level: tags.minLevel,
     loaded_areas: tags.loadedAreas,
   };

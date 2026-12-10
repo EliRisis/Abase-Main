@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { AlertTriangle } from "@/components/icons";
 import { useActionState, useRef, useState } from "react";
 import { generateProgramAction, type ActionResult } from "@/app/(app)/program/actions";
@@ -10,8 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Segmented } from "@/components/ui/segmented";
 import { DEFAULT_FIELD_DAYS, DEFAULT_GYM_DAYS } from "@/lib/program/schedule";
-import { EQUIPMENT, EQUIPMENT_HINT, EQUIPMENT_LABEL, LEVELS, LEVEL_LABEL, PHASE_LABEL, SESSION_MINUTE_OPTIONS } from "@/lib/training";
-import type { EquipmentAccess, ExperienceLevel, TrainingAttribute, TrainingPhase } from "@/lib/database.types";
+import { LEVELS, LEVEL_LABEL, PHASE_LABEL, SESSION_MINUTE_OPTIONS } from "@/lib/training";
+import type { ExperienceLevel, TrainingAttribute, TrainingPhase } from "@/lib/database.types";
 
 const initialState: ActionResult = {};
 
@@ -50,7 +51,6 @@ export function NewBlockForm({
   const [positionId, setPositionId] = useState(defaults.positionId ?? positions[0]?.id ?? "");
   const [secondaryId, setSecondaryId] = useState<string | null>(defaults.secondaryPositionId);
   const [level, setLevel] = useState<ExperienceLevel>(defaults.level ?? "intermediate");
-  const [equipment, setEquipment] = useState<EquipmentAccess>(defaults.equipmentAccess ?? "full_gym");
   const [gymDays, setGymDays] = useState(defaults.gymDays ?? DEFAULT_GYM_DAYS);
   const [fieldDays, setFieldDays] = useState(defaults.fieldDays ?? DEFAULT_FIELD_DAYS);
   const [minutes, setMinutes] = useState<number>(defaults.sessionMinutes && defaults.sessionMinutes <= 45 ? defaults.sessionMinutes : 0);
@@ -103,16 +103,20 @@ export function NewBlockForm({
           <div className="sm:col-span-2">
             <Segmented label="Training experience" value={level} onChange={setLevel} options={LEVELS.map((l) => ({ value: l, label: LEVEL_LABEL[l] }))} />
           </div>
-          <div className="sm:col-span-2">
-            <Segmented label="Equipment" value={equipment} onChange={setEquipment} options={EQUIPMENT.map((e) => ({ value: e, label: EQUIPMENT_LABEL[e], hint: EQUIPMENT_HINT[e] }))} />
-          </div>
           <Segmented label="Typical session length" value={minutes} onChange={setMinutes} options={SESSION_MINUTE_OPTIONS.map((m) => ({ value: m, label: m ? `${m} min` : "Full" }))} />
         </div>
         <DaysPerWeek gym={gymDays} field={fieldDays} onGym={setGymDays} onField={setFieldDays} />
         <input type="hidden" name="level" value={level} />
-        <input type="hidden" name="equipmentAccess" value={equipment} />
         <input type="hidden" name="sessionMinutes" value={minutes} />
         <input ref={confirmRef} type="hidden" name="confirmArchive" defaultValue="" />
+
+        <p className="text-caption text-muted">
+          Workouts use the equipment saved in your{" "}
+          <Link href="/profile#equipment" className="text-primary-text">
+            Profile
+          </Link>
+          .
+        </p>
 
         <FocusPicker focus={focus} setFocus={setFocus} />
 

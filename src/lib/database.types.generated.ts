@@ -219,6 +219,7 @@ export type Database = {
       }
       exercises: {
         Row: {
+          required_equipment: string[]
           attr_agility: number
           attr_conditioning: number
           attr_coordination: number
@@ -247,6 +248,7 @@ export type Database = {
           video_url: string | null
         }
         Insert: {
+          required_equipment?: string[]
           attr_agility?: number
           attr_conditioning?: number
           attr_coordination?: number
@@ -275,6 +277,7 @@ export type Database = {
           video_url?: string | null
         }
         Update: {
+          required_equipment?: string[]
           attr_agility?: number
           attr_conditioning?: number
           attr_coordination?: number
@@ -732,6 +735,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          equipment: string[] | null
           gym_days: number | null
           field_days: number | null
           avatar_url: string | null
@@ -756,6 +760,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          equipment?: string[] | null
           gym_days?: number | null
           field_days?: number | null
           avatar_url?: string | null
@@ -780,6 +785,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          equipment?: string[] | null
           gym_days?: number | null
           field_days?: number | null
           avatar_url?: string | null

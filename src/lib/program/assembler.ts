@@ -14,7 +14,6 @@
 // A "week" here is one cycle of Day 1..N per track. Nothing is tied to a weekday; the dates used inside are
 // only spacing positions within a cycle.
 import type {
-  EquipmentAccess,
   ExperienceLevel,
   IntensityLevel,
   LimitationBodyArea,
@@ -44,6 +43,7 @@ import {
   type DayAdjust,
   type WeekPlan,
 } from "./periodization";
+import { canDo, EQUIPMENT_KEYS } from "../equipment";
 import { estimateMinutes, prescribe, type Block, type RolePrescription } from "./prescription";
 import { clampDays } from "./schedule";
 import { focusLabel, groupVolume, groupWeights, MUSCLE_GROUPS, primaryGroup, type MuscleGroup } from "./focus";
@@ -65,8 +65,8 @@ export interface ExerciseInput {
   rolePrescriptions: Partial<Record<Attribute, RolePrescription>>;
   /** Where it is done: weight room, field, or "either" (mobility and core holds fit any session). */
   setting: "weight_room" | "field" | "either";
-  /** Lowest equipment access that can do it. */
-  tier: EquipmentAccess;
+  /** Equipment it needs (see lib/equipment). Empty = nothing. */
+  requires: string[];
   /** Lowest training level it suits. */
   minLevel: ExperienceLevel;
   /** Muscle groups worked, main one first. */
@@ -115,8 +115,8 @@ export interface AssembleInput {
   /** Bumped to force different rotation picks (e.g. after a plateau). */
   variation?: number;
   fixed?: FixedDay[];
-  /** What gear the athlete has. null = full gym. */
-  equipmentAccess?: EquipmentAccess | null;
+  /** Equipment keys the athlete has. null/undefined = everything. */
+  equipment?: readonly string[] | null;
   /** How many days are in each track's cycle. Defaults to the phase's usual number. */
   days?: Partial<Record<Track, number | null>>;
   /** Typical session length; sessions are trimmed (accessory and finisher work first) to fit. */
@@ -125,19 +125,18 @@ export interface AssembleInput {
   lighten?: { mul: number; until: string; reason: string } | null;
 }
 
-const TIER_RANK: Record<EquipmentAccess, number> = { bodyweight: 0, home: 1, full_gym: 2 };
 const LEVEL_RANK: Record<ExperienceLevel, number> = { beginner: 0, intermediate: 1, advanced: 2 };
 
 /** Position, rotational-power, equipment and level eligibility. */
 export function eligiblePool(input: AssembleInput): ExerciseInput[] {
-  const access = TIER_RANK[input.equipmentAccess ?? "full_gym"];
+  const have = new Set(input.equipment ?? EQUIPMENT_KEYS);
   const level = LEVEL_RANK[input.level ?? "intermediate"];
   const positions = [input.positionId, input.secondaryPositionId].filter((x): x is string => !!x);
   return input.exercises.filter(
     (e) =>
       (e.positionScope.length === 0 || e.positionScope.some((p) => positions.includes(p))) &&
       (e.pattern !== "rotational" || input.rotational) &&
-      TIER_RANK[e.tier] <= access &&
+      canDo(e.requires, have) &&
       LEVEL_RANK[e.minLevel] <= level,
   );
 }
@@ -776,6 +775,8 @@ function pickForSlot(
     ...(canReuse ? [{ reuse: true, patterns: true, limited: false, minDrop: 0 }, { reuse: true, patterns: false, limited: false, minDrop: 2 }] : []),
     ...(canUseLimited ? [{ reuse: false, patterns: true, limited: true, minDrop: 0 }] : []),
     ...(canUseLimited && canReuse ? [{ reuse: true, patterns: true, limited: true, minDrop: 0 }] : []),
+    // limited equipment: the closest general exercise beats a gap in the day
+    ...(input.equipment ? [{ reuse: false, patterns: false, limited: false, minDrop: 10 }, { reuse: true, patterns: false, limited: false, minDrop: 10 }] : []),
   ];
   for (const pass of strictOnly ? passes.filter((p) => p.noOverload) : passes) {
     const cands: { e: ExerciseInput; score: number }[] = [];
@@ -1155,8 +1156,9 @@ function fillSessions(weekDays: WeekDay[], pool: ExerciseInput[], input: Assembl
     if (track === "weight_room") {
       const volume = volumeOf(gymDays);
       const groups = [...themeOf(target.day.template)].sort((a, b) => volume[a] - volume[b]);
-      for (const reuse of [false, true]) {
-        for (const g of groups) {
+      const wider = input.equipment ? [...MUSCLE_GROUPS].filter((g) => !groups.includes(g)).sort((a, b) => volume[a] - volume[b]) : [];
+      for (const [list, reuse] of [[groups, false], [groups, true], [wider, false], [wider, true]] as const) {
+        for (const g of list) {
           const options = pool
             .filter((e) => ok(e) && primaryGroup(e.muscles) === g && (reuse || !used.has(e.id)) && e.pattern !== "mobility")
             // lighter lifts first: this is accessory work, the heavy lifting is already in the day
@@ -1175,6 +1177,7 @@ function fillSessions(weekDays: WeekDay[], pool: ExerciseInput[], input: Assembl
         .filter((e) => ok(e) && !used.has(e.id) && e.attrs[role] >= 5)
         .sort((x, y) => y.attrs[role] - x.attrs[role] || x.name.localeCompare(y.name));
       if (options.length) pick = options[(week - 1 + (input.variation ?? 0)) % Math.min(4, options.length)];
+      else if (input.equipment) pick = pool.filter((e) => ok(e) && !used.has(e.id)).sort((x, y) => y.attrs[role] - x.attrs[role] || x.name.localeCompare(y.name))[0];
     }
     if (!pick) {
       open.delete(target);
@@ -1360,7 +1363,7 @@ export function validateProgram(result: AssembleResult, input: AssembleInput): V
     // With an area flagged, most of that region's drills are excluded and the remaining pool can be
     // too thin to avoid a repeat; that trade-off is accepted rather than dropping the session.
     // (with home or bodyweight gear the gym pool is too thin to never repeat a drill inside a week)
-    if (limited.size === 0 && (input.equipmentAccess ?? "full_gym") === "full_gym") for (const [id, n] of seen) if (n > 1) v.push({ rule: "duplicate-exercise", detail: `week ${w}: ${byId.get(id)?.name} appears ${n}x` });
+    if (limited.size === 0 && !input.equipment) for (const [id, n] of seen) if (n > 1) v.push({ rule: "duplicate-exercise", detail: `week ${w}: ${byId.get(id)?.name} appears ${n}x` });
 
     if (new Set(wd.map((d) => d.date)).size >= 3 && wd.every((d) => d.intensity === "high")) v.push({ rule: "low-day", detail: `week ${w}: every session is high intensity` });
     const maxHigh = Math.min(cfg.maxHighIntensity, plan.maxHigh ?? 99);
@@ -1404,7 +1407,7 @@ export function validateProgram(result: AssembleResult, input: AssembleInput): V
     if (!d.exercises.some((x) => x.block !== "warmup")) v.push({ rule: "empty-session", detail: `${d.date} ${d.title}: only warm-ups` });
   }
   // personalization constraints
-  const access = TIER_RANK[input.equipmentAccess ?? "full_gym"];
+  const have = new Set(input.equipment ?? EQUIPMENT_KEYS);
   const lvl = LEVEL_RANK[input.level ?? "intermediate"];
   for (const w of weeksSeen) for (const track of ["weight_room", "field"] as Track[]) {
     const want = input.days?.[track];
@@ -1415,7 +1418,7 @@ export function validateProgram(result: AssembleResult, input: AssembleInput): V
     if (input.sessionMinutes && d.estMinutes > input.sessionMinutes + 10) v.push({ rule: "session-length", detail: `${d.date} ${d.template} ~${d.estMinutes} min > ${input.sessionMinutes}` });
     for (const x of d.exercises) {
       const e = byId.get(x.exerciseId)!;
-      if (TIER_RANK[e.tier] > access) v.push({ rule: "equipment", detail: `${e.name} needs ${e.tier}` });
+      if (!canDo(e.requires, have)) v.push({ rule: "equipment", detail: `${e.name} needs ${e.requires.join(", ")}` });
       if (LEVEL_RANK[e.minLevel] > lvl) v.push({ rule: "level", detail: `${e.name} is ${e.minLevel}-level` });
       if (e.positionScope.length && !e.positionScope.some((p) => p === input.positionId || p === input.secondaryPositionId)) v.push({ rule: "position-scope", detail: `${e.name} is scoped to other positions` });
       if (e.pattern === "rotational" && !input.rotational) v.push({ rule: "rotational", detail: `${e.name} used for a non-rotational position` });

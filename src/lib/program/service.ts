@@ -2,7 +2,7 @@
 // session, refresh progressive-overload targets and swap a session for a lighter one.
 // Every function takes the caller's client, so RLS decides what is visible/writable and
 // the same code is used by server actions and by the tests.
-import type { EquipmentAccess, ExperienceLevel, Json, SessionFeedback, Tables, TrainingPhase, TrainingSetting } from "../database.types";
+import type { ExperienceLevel, Json, SessionFeedback, Tables, TrainingPhase, TrainingSetting } from "../database.types";
 import { assignModuleSessions, groupSessions, sessionsDoneFor, type Session } from "./sessions";
 import { aggregateProfile, ATTRIBUTES, vectorFromRow, type Attribute } from "./attributes";
 import { assembleProgram, buildSingleSession, TEMPLATES, type AssembledDay, type FixedDay, type TemplateId } from "./assembler";
@@ -25,7 +25,6 @@ export interface GenerateOptions {
   /** undefined = use the profile's; null = none. */
   secondaryPositionId?: string | null;
   level?: ExperienceLevel;
-  equipmentAccess?: EquipmentAccess;
   gymDays?: number;
   fieldDays?: number;
   sessionMinutes?: number;
@@ -43,7 +42,6 @@ async function loadBlendedPosition(supabase: Client, primaryId: string, secondar
 function programConstraints(prog: Tables<"user_programs">, athlete: AthleteState) {
   return {
     secondaryPositionId: prog.secondary_position_id,
-    equipmentAccess: prog.equipment_access,
     days: { weight_room: prog.gym_days, field: prog.field_days },
     sessionMinutes: prog.session_minutes,
     level: prog.level ?? athlete.level,
@@ -162,7 +160,6 @@ export async function generateProgram(supabase: Client, userId: string, opts: Ge
   const [content, position] = await Promise.all([loadContent(supabase), loadBlendedPosition(supabase, primaryId, secondaryId)]);
   if (!position) return fail("Could not load your position's training profile.");
   const level = opts.level ?? athlete.level;
-  const equipmentAccess = opts.equipmentAccess ?? athlete.equipmentAccess ?? "full_gym";
   const gymDays = clampDays(opts.gymDays ?? athlete.gymDays ?? DEFAULT_GYM_DAYS);
   const fieldDays = clampDays(opts.fieldDays ?? athlete.fieldDays ?? DEFAULT_FIELD_DAYS);
   // 0 means "full length"
@@ -177,7 +174,6 @@ export async function generateProgram(supabase: Client, userId: string, opts: Ge
     emphasis,
     startDate: athlete.today,
     secondaryPositionId: secondaryId,
-    equipmentAccess,
     days: { weight_room: gymDays, field: fieldDays },
     sessionMinutes,
     level,
@@ -194,7 +190,6 @@ export async function generateProgram(supabase: Client, userId: string, opts: Ge
       user_id: userId,
       position_id: primaryId,
       secondary_position_id: secondaryId,
-      equipment_access: equipmentAccess,
       gym_days: gymDays,
       field_days: fieldDays,
       session_minutes: sessionMinutes,
@@ -231,7 +226,6 @@ export async function generateProgram(supabase: Client, userId: string, opts: Ge
     .update({
       training_phase: phase,
       level,
-      equipment_access: equipmentAccess,
       gym_days: gymDays,
       field_days: fieldDays,
       session_minutes: sessionMinutes,

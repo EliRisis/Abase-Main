@@ -20,7 +20,6 @@ export const EVENT_TYPE_VALUES = ["game", "practice"] as const;
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a valid date").refine((s) => !Number.isNaN(Date.parse(`${s}T00:00:00Z`)) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s), "Choose a valid date");
 
 export const LEVEL_VALUES = ["beginner", "intermediate", "advanced"] as const;
-export const EQUIPMENT_VALUES = ["bodyweight", "home", "full_gym"] as const;
 /** 0 = full length (no limit). */
 export const SESSION_MINUTE_VALUES = [30, 45, 0] as const;
 export const FEEDBACK_VALUES = ["too_easy", "just_right", "too_hard"] as const;
@@ -42,7 +41,6 @@ export const generateProgramSchema = z.object({
   positionId: z.uuid("Choose a position"),
   secondaryPositionId: optionalId,
   level: z.enum(LEVEL_VALUES, "Choose your training level"),
-  equipmentAccess: z.enum(EQUIPMENT_VALUES, "Choose what equipment you have"),
   gymDays: dayCountSchema,
   fieldDays: dayCountSchema,
   sessionMinutes: z.coerce

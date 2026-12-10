@@ -10,6 +10,8 @@ import { FocusPicker } from "@/components/program/program-fields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { EquipmentPicker } from "@/components/program/equipment-picker";
+import { DEFAULT_EQUIPMENT } from "@/lib/equipment";
 import { DEFAULT_FIELD_DAYS, DEFAULT_GYM_DAYS } from "@/lib/program/schedule";
 import { cn } from "@/lib/utils";
 import type { Tables, TrainingAttribute } from "@/lib/database.types";
@@ -53,6 +55,7 @@ export function OnboardingForm({
   const [positionId, setPositionId] = useState<string | null>(null);
   const [level, setLevel] = useState<string | null>(null);
   const [focus, setFocus] = useState<TrainingAttribute[]>([]);
+  const [equipment, setEquipment] = useState<string[]>(DEFAULT_EQUIPMENT);
   const [gymDays, setGymDays] = useState(DEFAULT_GYM_DAYS);
   const [fieldDays, setFieldDays] = useState(DEFAULT_FIELD_DAYS);
 
@@ -67,6 +70,7 @@ export function OnboardingForm({
     { key: "position", label: "Position", valid: !!positionId },
     { key: "level", label: "Level", valid: !!level },
     { key: "focus", label: "Focus", valid: true },
+    { key: "equipment", label: "Equipment", valid: true },
     { key: "days", label: "Days", valid: true },
   ];
   const isLastStep = step === steps.length - 1;
@@ -98,6 +102,10 @@ export function OnboardingForm({
       <input type="hidden" name="level" value={level ?? ""} />
       {focus.map((a) => (
         <input key={a} type="hidden" name="emphasis" value={a} />
+      ))}
+
+      {equipment.map((k) => (
+        <input key={k} type="hidden" name="equipment" value={k} />
       ))}
 
       <div className="mb-8 flex items-center gap-2">
@@ -258,6 +266,14 @@ export function OnboardingForm({
         )}
 
         {step === 5 && (
+          <div className="flex flex-col gap-2">
+            <h1 className="text-title">What can you train with?</h1>
+            <p className="mb-4 text-body text-muted">Uncheck what you don&apos;t have and add what you do. You can change this later in Profile.</p>
+            <EquipmentPicker value={equipment} onChange={setEquipment} noInputs />
+          </div>
+        )}
+
+        {step === 6 && (
           <div className="flex flex-col gap-2">
             <h1 className="text-title">How many days a week?</h1>
             <p className="mb-4 text-body text-muted">

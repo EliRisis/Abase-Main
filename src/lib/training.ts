@@ -1,6 +1,5 @@
 import type {
   CalendarEventType,
-  EquipmentAccess,
   ExperienceLevel,
   IntensityLevel,
   LimitationBodyArea,
@@ -222,13 +221,6 @@ export function choiceFromPhase(phase: TrainingPhase): { choice: SeasonChoice; r
 export const LEVELS: ExperienceLevel[] = ["beginner", "intermediate", "advanced"];
 export const LEVEL_LABEL: Record<ExperienceLevel, string> = { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced" };
 
-export const EQUIPMENT: EquipmentAccess[] = ["bodyweight", "home", "full_gym"];
-export const EQUIPMENT_LABEL: Record<EquipmentAccess, string> = { bodyweight: "Bodyweight only", home: "Home setup", full_gym: "Full gym" };
-export const EQUIPMENT_HINT: Record<EquipmentAccess, string> = {
-  bodyweight: "No equipment: just you and some space",
-  home: "Dumbbells, bands, a bar or bench, a box",
-  full_gym: "Barbells, racks, sleds and machines",
-};
 
 export const DAY_OPTIONS = [2, 3, 4, 5, 6] as const;
 /** 0 = full length. */

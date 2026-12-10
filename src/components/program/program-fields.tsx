@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ATTRIBUTES, ATTRIBUTE_HINT, ATTRIBUTE_LABEL } from "@/lib/training";
 import { cn } from "@/lib/utils";
-import type { EquipmentAccess, ExperienceLevel, TrainingAttribute } from "@/lib/database.types";
+import type { ExperienceLevel, TrainingAttribute } from "@/lib/database.types";
 
 export const MAX_FOCUS = 2;
 const NONE = "__none__";
@@ -16,7 +16,6 @@ export interface BuildDefaults {
   positionId: string | null;
   secondaryPositionId: string | null;
   level: ExperienceLevel | null;
-  equipmentAccess: EquipmentAccess | null;
   gymDays: number | null;
   fieldDays: number | null;
   sessionMinutes: number | null;

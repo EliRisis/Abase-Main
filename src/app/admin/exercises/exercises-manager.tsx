@@ -1,5 +1,6 @@
 "use client";
 
+import { EQUIPMENT_KEYS } from "@/lib/equipment";
 import { Pencil, Plus, Search, Bolt, Trash2 } from "@/components/icons";
 import { useEffect, useMemo, useState } from "react";
 import { useActionState } from "react";
@@ -18,8 +19,6 @@ import {
   ATTRIBUTE_LABEL,
   BODY_AREAS,
   BODY_AREA_LABEL,
-  EQUIPMENT,
-  EQUIPMENT_LABEL,
   LEVELS,
   LEVEL_LABEL,
   MOVEMENT_PATTERNS,
@@ -229,7 +228,7 @@ function ExerciseDialog({
   const [areas, setAreas] = useState<LimitationBodyArea[]>(exercise?.loaded_areas ?? []);
   const [scoped, setScoped] = useState<string[]>(scopeIds);
   const [setting, setSetting] = useState<Setting | null>(exercise ? (exercise.setting === "recovery" ? "either" : exercise.setting) : null);
-  const [tier, setTier] = useState(exercise?.equipment_tier ?? "bodyweight");
+  const [required, setRequired] = useState((exercise?.required_equipment ?? []).join(", "));
   const [minLevel, setMinLevel] = useState(exercise?.min_level ?? "beginner");
   const [confirmed, setConfirmed] = useState(false);
 
@@ -335,20 +334,9 @@ function ExerciseDialog({
                 <input type="hidden" name="setting" value={shownSetting} />
               </div>
               <div>
-                <Label>Equipment level</Label>
-                <Select value={tier} onValueChange={(v) => setTier(v as typeof tier)}>
-                  <SelectTrigger aria-label="Equipment level">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {EQUIPMENT.map((e) => (
-                      <SelectItem key={e} value={e}>
-                        {EQUIPMENT_LABEL[e]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <input type="hidden" name="equipmentTier" value={tier} />
+                <Label htmlFor="requiredEquipment">Required equipment</Label>
+                <Input id="requiredEquipment" name="requiredEquipment" value={required} onChange={(e) => setRequired(e.target.value)} placeholder="barbell, rack" />
+                <p className="mt-1 text-caption text-muted">Keys, comma separated. cable|bands means either. Empty = nothing. Keys: {EQUIPMENT_KEYS.join(", ")}</p>
               </div>
               <div>
                 <Label>Lowest level</Label>

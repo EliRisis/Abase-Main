@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { canDo, DEFAULT_EQUIPMENT, EQUIPMENT_KEYS, parseRequirements } from "../equipment";
 import { assembleProgram, BALANCE_BAND, validateProgram, type AssembleInput } from "./assembler";
 import { focusLabel, groupVolume, MUSCLE_GROUPS } from "./focus";
 import { drillDistance, prescribe } from "./prescription";
@@ -25,7 +26,6 @@ const input = (over: Partial<AssembleInput>): AssembleInput => ({
   notes: {},
   startDate: "2026-01-05",
   target: null,
-  equipmentAccess: "full_gym",
   ...over,
 });
 
@@ -103,4 +103,32 @@ test("drills show their own distance", () => {
   const ctx = { intensity: "high", volumePct: 100, level: "intermediate", block: "main" } as const;
   assert.equal(prescribe({ mode: "drill", name: "40-Yard Sprint" }, "speed", ctx).reps, "40 yd");
   assert.equal(prescribe({ mode: "drill", name: "300-Yard Shuttle" }, "conditioning", ctx).sets, 3);
+});
+
+const requiresOf = new Map<string, string[]>(content.exercises.map((e: { id: string; requires: string[] }) => [e.id, e.requires]));
+
+for (const [label, equipment] of [
+  ["everything but a sled and a trap bar", EQUIPMENT_KEYS.filter((k) => k !== "sled" && k !== "trap_bar")],
+  ["the default four", DEFAULT_EQUIPMENT],
+  ["nothing at all", []],
+  ["dumbbells only", ["dumbbells"]],
+] as const) {
+  test(`${label}: only doable exercises, and no thin days`, () => {
+    const have = new Set<string>(equipment);
+    for (const days of [2, 4, 6]) {
+      const cfg = input({ days: { weight_room: days, field: days }, equipment: [...equipment] });
+      const result = assembleProgram(cfg);
+      for (const d of result.days) {
+        for (const x of d.exercises) assert.ok(canDo(requiresOf.get(x.exerciseId)!, have), `${x.name} needs ${requiresOf.get(x.exerciseId)}`);
+        if (d.intensity !== "low") assert.ok(d.exercises.length >= 8, `${days} days, ${d.setting} day ${d.dayNumber} of cycle ${d.weekNumber}: ${d.exercises.length} exercises`);
+      }
+      assert.deepEqual(validateProgram(result, cfg).filter((v) => ["equipment", "empty-session", "day-count", "wrong-track"].includes(v.rule)), []);
+    }
+  });
+}
+
+test("equipment requirements are read as typed", () => {
+  assert.deepEqual(parseRequirements("sled, cable|bands"), ["sled", "cable|bands"]);
+  assert.equal(parseRequirements("sled, rocket"), null);
+  assert.equal(canDo(["cable|bands", "bench"], new Set(["bands"])), false);
 });

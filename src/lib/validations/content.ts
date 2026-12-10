@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EQUIPMENT_KEYS, parseRequirements } from "../equipment";
 
 const slug = z
   .string()
@@ -74,7 +75,12 @@ export const exerciseTagSchema = z
     mode: z.enum(PRESCRIPTION_MODE_VALUES, "Choose how this exercise is prescribed"),
     /** Where it is done: the weight room, the field, or either (mobility and core that ride along with a session). */
     setting: z.enum(["weight_room", "field", "either"], "Choose where this exercise is done"),
-    equipmentTier: z.enum(["bodyweight", "home", "full_gym"], "Choose the equipment level this needs"),
+    requiredEquipment: z.string().max(200).transform((v, ctx) => {
+      const list = parseRequirements(v);
+      if (list) return list;
+      ctx.addIssue({ code: "custom", message: `Required equipment must use these keys: ${EQUIPMENT_KEYS.join(", ")}` });
+      return z.NEVER;
+    }),
     minLevel: z.enum(["beginner", "intermediate", "advanced"], "Choose the lowest level this suits"),
     loadedAreas: z.array(z.enum(BODY_AREA_VALUES)).max(8).default([]),
     positionIds: z.array(z.uuid()).max(100).default([]),

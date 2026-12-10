@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { profileSchema } from "@/lib/validations/onboarding";
+import { equipmentSchema, profileSchema } from "@/lib/validations/onboarding";
+import { rebuildProgram } from "@/lib/program/service";
 import { createClient } from "@/lib/supabase/server";
 
 export interface ProfileActionResult {
@@ -55,6 +56,32 @@ export async function updateProfileAction(
 
   revalidatePath("/profile");
   revalidatePath("/dashboard");
+  revalidatePath("/program");
+  return { success: true };
+}
+
+/** Save what the athlete can train with, then re-plan the days still ahead around it. */
+export async function updateEquipmentAction(_prev: ProfileActionResult, formData: FormData): Promise<ProfileActionResult> {
+  const parsed = equipmentSchema.safeParse(formData.getAll("equipment"));
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { error } = await supabase.from("profiles").update({ equipment: parsed.data }).eq("id", user.id);
+  if (error) return { error: "Couldn't save your equipment. Check your connection and try again." };
+
+  const { data: running } = await supabase.from("user_programs").select("id").eq("user_id", user.id).eq("status", "active").maybeSingle();
+  if (running) {
+    const result = await rebuildProgram(supabase, user.id);
+    if (!result.ok) return { error: `Saved, but your program couldn't be updated: ${result.error}` };
+  }
+
+  revalidatePath("/profile");
+  revalidatePath("/today");
   revalidatePath("/program");
   return { success: true };
 }

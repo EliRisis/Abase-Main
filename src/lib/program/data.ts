@@ -2,7 +2,8 @@
 // caller's client, so RLS applies: athletes only ever see their own rows, and
 // content tables are public-read.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database, EquipmentAccess, ExperienceLevel, LimitationBodyArea, LimitationSide, Tables, TrainingPhase } from "../database.types";
+import type { Database, ExperienceLevel, LimitationBodyArea, LimitationSide, Tables, TrainingPhase } from "../database.types";
+import { DEFAULT_EQUIPMENT } from "../equipment";
 import { ATTRIBUTES, emptyVector, vectorFromRow, type Attribute, type AttributeVector } from "./attributes";
 import type { AssembleInput, ExerciseInput, PhaseConfig } from "./assembler";
 import type { CalendarEvent } from "./periodization";
@@ -25,7 +26,7 @@ export async function loadContent(supabase: Client): Promise<Content> {
     supabase
       .from("exercises")
       .select(
-        "id, name, slug, attr_speed, attr_strength, attr_power, attr_agility, attr_coordination, attr_conditioning, attr_mobility, movement_pattern, prescription_mode, loaded_areas, equipment_tier, min_level, setting, muscle_groups, exercise_positions(position_id), exercise_role_prescriptions(role, sets, reps, load_pct, tempo)",
+        "id, name, slug, attr_speed, attr_strength, attr_power, attr_agility, attr_coordination, attr_conditioning, attr_mobility, movement_pattern, prescription_mode, loaded_areas, required_equipment, min_level, setting, muscle_groups, exercise_positions(position_id), exercise_role_prescriptions(role, sets, reps, load_pct, tempo)",
       )
       .order("name"),
     supabase.from("phase_attribute_modifiers").select("phase, attribute, modifier"),
@@ -48,7 +49,7 @@ export async function loadContent(supabase: Client): Promise<Content> {
       loadedAreas: row.loaded_areas ?? [],
       positionScope: (row.exercise_positions ?? []).map((p) => p.position_id),
       setting: row.setting === "recovery" ? "either" : row.setting,
-      tier: row.equipment_tier,
+      requires: row.required_equipment ?? [],
       minLevel: row.min_level,
       muscles: row.muscle_groups ?? [],
       rolePrescriptions: rp,
@@ -139,7 +140,8 @@ export interface AthleteState {
   activeProgram: Tables<"user_programs"> | null;
   secondaryPositionId: string | null;
   /** Saved defaults that prefill the build screen. */
-  equipmentAccess: EquipmentAccess | null;
+  /** Equipment keys the athlete has. */
+  equipment: string[];
   gymDays: number | null;
   fieldDays: number | null;
   sessionMinutes: number | null;
@@ -175,7 +177,7 @@ export async function movePointer(supabase: Client, prog: Tables<"user_programs"
 export async function loadAthlete(supabase: Client, userId: string, now: Date = new Date()): Promise<AthleteState | null> {
   const { data: profile } = await supabase
     .from("profiles")
-    .select("position_id, secondary_position_id, equipment_access, gym_days, field_days, session_minutes, training_phase, level, timezone, target_date, target_event")
+    .select("position_id, secondary_position_id, equipment, gym_days, field_days, session_minutes, training_phase, level, timezone, target_date, target_event")
     .eq("id", userId)
     .maybeSingle();
   if (!profile) return null;
@@ -209,7 +211,7 @@ export async function loadAthlete(supabase: Client, userId: string, now: Date = 
     plateauAttributes: plateauAttributes(plateaus),
     activeProgram: prog ? await advanceDueDays(supabase, prog, today) : null,
     secondaryPositionId: profile.secondary_position_id,
-    equipmentAccess: profile.equipment_access,
+    equipment: profile.equipment ?? DEFAULT_EQUIPMENT,
     gymDays: profile.gym_days,
     fieldDays: profile.field_days,
     sessionMinutes: profile.session_minutes,
@@ -227,7 +229,6 @@ export interface BuildOptions {
   fixed?: AssembleInput["fixed"];
   variation?: number;
   secondaryPositionId?: string | null;
-  equipmentAccess?: EquipmentAccess | null;
   days?: AssembleInput["days"];
   sessionMinutes?: number | null;
   level?: ExperienceLevel | null;
@@ -258,7 +259,7 @@ export function buildAssembleInput(content: Content, position: PositionInfo, ath
     variation: (opts.variation ?? 0) + athlete.plateauAttributes.length,
     fixed: opts.fixed,
     secondaryPositionId: opts.secondaryPositionId ?? null,
-    equipmentAccess: opts.equipmentAccess ?? null,
+    equipment: athlete.equipment,
     days: opts.days,
     sessionMinutes: opts.sessionMinutes ?? null,
     lighten: opts.lighten !== undefined ? opts.lighten : computeAdaptations({ feedback: athlete.feedback, checkins: athlete.checkins, today: athlete.today }).lighten,

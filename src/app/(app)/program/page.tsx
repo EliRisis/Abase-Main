@@ -42,7 +42,6 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
     positionId: program?.position_id ?? profile.position_id,
     secondaryPositionId: program ? program.secondary_position_id : profile.secondary_position_id,
     level: program?.level ?? profile.level,
-    equipmentAccess: program?.equipment_access ?? profile.equipment_access,
     gymDays: program?.gym_days ?? profile.gym_days,
     fieldDays: program?.field_days ?? profile.field_days,
     sessionMinutes: program?.session_minutes ?? profile.session_minutes,
