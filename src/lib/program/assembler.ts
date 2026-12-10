@@ -164,6 +164,7 @@ export type Track = "weight_room" | "field";
 /** A full session aims for this many exercises (session length limits still apply). */
 export const EXERCISES_PER_SESSION: Record<Track, number> = { weight_room: 11, field: 10 };
 /** Every muscle group should land within this share of the average over a gym cycle. */
+export const MAX_CORE_PER_SESSION = 2;
 export const BALANCE_BAND = { low: 0.7, high: 1.3 };
 
 interface SlotDef {
@@ -1145,8 +1146,10 @@ function fillSessions(weekDays: WeekDay[], pool: ExerciseInput[], input: Assembl
     const inDay = new Set(target.items.map((i) => i.e.id));
     const minutes = target.day.exercises.map(rxOf);
     const fits = (e: ExerciseInput) => !input.sessionMinutes || estimateMinutes([...minutes, { mode: e.mode, sets: 2, reps: "10" }]) <= input.sessionMinutes;
+    // filling must not turn a day into a pile of planks
+    const coreFull = target.items.filter((i) => i.e.pattern === "core").length >= MAX_CORE_PER_SESSION;
     const ok = (e: ExerciseInput) =>
-      fitsTrack(e, track) && !inDay.has(e.id) && !e.loadedAreas.some((a) => limited.has(a)) && fits(e) && (target.day.intensity === "high" || !isMaxEffort(e));
+      !(coreFull && e.pattern === "core") && fitsTrack(e, track) && !inDay.has(e.id) && !e.loadedAreas.some((a) => limited.has(a)) && fits(e) && (target.day.intensity === "high" || !isMaxEffort(e));
     let pick: ExerciseInput | undefined;
     let role: Attribute = TEMPLATES[target.day.template].focus;
     if (track === "weight_room") {

@@ -81,3 +81,13 @@ test("focus labels come from the exercises", () => {
   assert.equal(focusLabel("weight_room", [row(["Back"], "strength", 6), row(["Chest"], "strength", 5), row(["Core"], "strength", 1)]), "Back and Chest");
   assert.equal(focusLabel("field", [row([], "speed", 6), row([], "mobility", 3)]), "Linear Speed and Mobility");
 });
+
+test("no gym day is a pile of core work", () => {
+  for (const gym of [2, 3, 4, 5, 6]) {
+    const result = assembleProgram(input({ days: { weight_room: gym, field: 3 } }));
+    for (const d of result.days.filter((x) => x.setting === "weight_room" && x.intensity !== "low")) {
+      const core = d.exercises.filter((x) => content.exercises.find((e: { id: string }) => e.id === x.exerciseId).pattern === "core");
+      assert.ok(core.length <= 3, `${gym} days, day ${d.dayNumber}: ${core.length} core exercises`);
+    }
+  }
+});
