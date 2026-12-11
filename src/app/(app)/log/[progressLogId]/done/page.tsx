@@ -8,7 +8,7 @@ import { SessionFeedback } from "@/components/workout/session-feedback";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { assignModuleSessions, groupSessions, SESSION_LABEL, SESSION_SHORT, sessionsDoneFor, type Session } from "@/lib/program/sessions";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { sessionTitle } from "@/lib/program/schedule";
 import type { TrainingSetting } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
@@ -30,9 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ progressL
 export default async function SessionDonePage({ params }: { params: Promise<{ progressLogId: string }> }) {
   const { progressLogId } = await params;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   if (!user) redirect("/login");
 
   const { data: log } = await supabase

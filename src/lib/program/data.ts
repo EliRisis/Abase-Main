@@ -174,12 +174,25 @@ export async function movePointer(supabase: Client, prog: Tables<"user_programs"
   return data ?? null;
 }
 
-export async function loadAthlete(supabase: Client, userId: string, now: Date = new Date()): Promise<AthleteState | null> {
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("position_id, secondary_position_id, equipment, gym_days, field_days, session_minutes, training_phase, level, timezone, target_date, target_event")
-    .eq("id", userId)
-    .maybeSingle();
+type AthleteProfile = Pick<
+  Tables<"profiles">,
+  "position_id" | "secondary_position_id" | "equipment" | "gym_days" | "field_days" | "session_minutes" | "training_phase" | "level" | "timezone" | "target_date" | "target_event"
+>;
+
+/**
+ * `knownProfile`: a page that already holds a fresh profile row (from the layout's cached read) passes it to
+ * skip one round trip before everything else can start. Never pass one that may be stale after a write.
+ */
+export async function loadAthlete(supabase: Client, userId: string, now: Date = new Date(), knownProfile?: AthleteProfile): Promise<AthleteState | null> {
+  const profile: AthleteProfile | null =
+    knownProfile ??
+    (
+      await supabase
+        .from("profiles")
+        .select("position_id, secondary_position_id, equipment, gym_days, field_days, session_minutes, training_phase, level, timezone, target_date, target_event")
+        .eq("id", userId)
+        .maybeSingle()
+    ).data;
   if (!profile) return null;
   const today = todayISO(profile.timezone, now);
   const [{ data: lims }, { data: evs }, series, { data: prog }, { data: fbRows }, { data: ckRows }] = await Promise.all([

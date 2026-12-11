@@ -47,19 +47,3 @@ export async function logMetricAction(
   revalidatePath("/program");
   return { success: true };
 }
-
-export async function deleteMetricLogAction(id: string): Promise<ActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
-  const { error } = await supabase.from("metric_logs").delete().eq("id", id).eq("user_id", user.id);
-  if (error) return { error: error.message };
-
-  await replanIfPlateauChanged(supabase, user.id);
-  revalidatePath("/metrics");
-  revalidatePath("/program");
-  return { success: true };
-}

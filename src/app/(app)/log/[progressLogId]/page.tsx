@@ -12,6 +12,7 @@ import { parseRepRange } from "@/lib/program/overload";
 import { fieldSpec, SESSION_HINT, SESSION_LABEL, type Session } from "@/lib/program/sessions";
 import { lastLogged } from "@/lib/program/service";
 import { whyNoteFor } from "@/lib/program/why";
+import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 import { createClient } from "@/lib/supabase/server";
 import { sessionTitle } from "@/lib/program/schedule";
 import type { PrescriptionMode, Tables, TrainingSetting } from "@/lib/database.types";
@@ -59,11 +60,8 @@ const BLOCK_LABEL: Record<string, string> = { warmup: "Warm-up", main: "Main", s
 
 export default async function LogWorkoutPage({ params }: { params: Promise<{ progressLogId: string }> }) {
   const { progressLogId } = await params;
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  // the (app) layout already loaded the signed-in profile; this reuses it (cached per render)
+  const { supabase, user, profile } = await requireOnboardedProfile();
 
   const { data: progressLog } = (await supabase
     .from("progress_logs")
@@ -75,17 +73,30 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
   if (!progressLog || (!progressLog.workout && !progressLog.day)) notFound();
   if (progressLog.completed_at) redirect(`/log/${progressLogId}/done`);
 
-  const { data: exerciseLogs } = await supabase.from("exercise_logs").select("*").eq("progress_log_id", progressLogId);
-  const logs = (exerciseLogs ?? []) as SetLog[];
-
   const isProgramSession = !!progressLog.day && !progressLog.workout;
   const title = progressLog.workout?.name ?? progressLog.day?.title ?? "Session";
   const minutes = progressLog.workout?.estimated_minutes ?? progressLog.day?.est_minutes ?? null;
-  let why = progressLog.day?.why_note ?? progressLog.workout?.why_note ?? null;
-  if (!why && progressLog.workout) {
-    const { data: prof } = await supabase.from("profiles").select("position_id").eq("id", user.id).maybeSingle();
-    why = (await whyNoteFor(supabase, { override: null, workoutIds: [progressLog.workout.id], positionId: prof?.position_id ?? null }))?.text ?? null;
-  }
+  const storedWhy = progressLog.day?.why_note ?? progressLog.workout?.why_note ?? null;
+
+  // everything below depends only on the log, so it is read in one round instead of a chain
+  const [{ data: exerciseLogs }, why, { data: exerciseRows }] = await Promise.all([
+    supabase.from("exercise_logs").select("*").eq("progress_log_id", progressLogId),
+    !storedWhy && progressLog.workout
+      ? whyNoteFor(supabase, { override: null, workoutIds: [progressLog.workout.id], positionId: profile.position_id ?? null }).then((w) => w?.text ?? null)
+      : Promise.resolve(storedWhy),
+    isProgramSession
+      ? supabase
+          .from("user_program_day_exercises")
+          .select("*, exercise:exercises(id, name, prescription_mode, setting)")
+          .eq("program_day_id", progressLog.day!.id)
+          .order("order_index")
+      : supabase
+          .from("workout_exercises")
+          .select("*, exercise:exercises(id, name, prescription_mode, setting)")
+          .eq("workout_id", progressLog.workout!.id)
+          .order("order_index"),
+  ]);
+  const logs = (exerciseLogs ?? []) as SetLog[];
 
   // A session log holds only its own exercises. Logs from before sessions existed (setting null) hold the whole day.
   const logSession = (progressLog.setting as Session | null) ?? null;
@@ -93,12 +104,8 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
 
   let cards: Card[] = [];
   if (isProgramSession) {
-    const { data: rows } = await supabase
-      .from("user_program_day_exercises")
-      .select("*, exercise:exercises(id, name, prescription_mode, setting)")
-      .eq("program_day_id", progressLog.day!.id)
-      .order("order_index");
-    cards = (rows ?? []).map((r) => ({
+    const rows = (exerciseRows ?? []) as unknown as (Tables<"user_program_day_exercises"> & { exercise: unknown })[];
+    cards = rows.map((r) => ({
       key: r.id,
       exerciseId: r.exercise_id,
       name: r.exercise_name,
@@ -114,12 +121,8 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
       logs: logs.filter((l) => l.program_day_exercise_id === r.id).sort((a, b) => a.set_number - b.set_number),
     }));
   } else {
-    const { data: workoutExercises } = await supabase
-      .from("workout_exercises")
-      .select("*, exercise:exercises(id, name, prescription_mode, setting)")
-      .eq("workout_id", progressLog.workout!.id)
-      .order("order_index");
-    cards = (workoutExercises ?? []).map((we) => {
+    const workoutExercises = (exerciseRows ?? []) as unknown as (Tables<"workout_exercises"> & { exercise: unknown })[];
+    cards = workoutExercises.map((we) => {
       const ex = we.exercise as unknown as ExerciseMeta;
       const own = logs.filter((l) => l.workout_exercise_id === we.id).sort((a, b) => a.set_number - b.set_number);
       const firstWeight = own.find((l) => l.weight != null)?.weight;
@@ -146,16 +149,20 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
   const exerciseIds = cards.map((c) => c.exerciseId).filter((x): x is string => !!x);
 
   // "Last time" per exercise, and the fastest logged time per drill, from the athlete's own history
-  const last = await lastLogged(supabase, user.id, exerciseIds);
+  const [last, { data: timed }] = await Promise.all([
+    lastLogged(supabase, user.id, exerciseIds),
+    session === "field" && exerciseIds.length
+      ? supabase
+          .from("exercise_logs")
+          .select("exercise_id, result_seconds")
+          .eq("user_id", user.id)
+          .in("exercise_id", exerciseIds)
+          .not("result_seconds", "is", null)
+          .neq("progress_log_id", progressLogId)
+      : Promise.resolve({ data: [] as { exercise_id: string | null; result_seconds: number | null }[] }),
+  ]);
   const best = new Map<string, number>();
-  if (session === "field" && exerciseIds.length) {
-    const { data: timed } = await supabase
-      .from("exercise_logs")
-      .select("exercise_id, result_seconds")
-      .eq("user_id", user.id)
-      .in("exercise_id", exerciseIds)
-      .not("result_seconds", "is", null)
-      .neq("progress_log_id", progressLogId);
+  {
     for (const t of timed ?? []) {
       const v = Number(t.result_seconds);
       if (t.exercise_id && (!best.has(t.exercise_id) || v < best.get(t.exercise_id)!)) best.set(t.exercise_id, v);

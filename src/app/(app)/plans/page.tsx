@@ -1,15 +1,13 @@
 import { PlansBrowser, type PlanWithRelations } from "@/components/plans/plans-browser";
-import { createClient } from "@/lib/supabase/server";
+import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 
 export const metadata = { title: "Modules" };
 
 export default async function PlansPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // the (app) layout already loaded the signed-in profile; this reuses it (cached per render)
+  const { supabase, profile } = await requireOnboardedProfile();
 
-  const [{ data: plans }, { data: sports }, { data: positions }, { data: profile }] = await Promise.all([
+  const [{ data: plans }, { data: sports }, { data: positions }] = await Promise.all([
     supabase
       .from("plans")
       .select("*, sport:sports(id,name,slug), position:positions(id,name,slug,sport_id)")
@@ -17,7 +15,6 @@ export default async function PlansPage() {
       .order("name"),
     supabase.from("sports").select("*").order("name"),
     supabase.from("positions").select("*").order("name"),
-    user ? supabase.from("profiles").select("sport_id").eq("id", user.id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
 
   return (
@@ -32,7 +29,7 @@ export default async function PlansPage() {
         plans={(plans ?? []) as PlanWithRelations[]}
         sports={sports ?? []}
         positions={positions ?? []}
-        initialSportId={profile?.sport_id ?? null}
+        initialSportId={profile.sport_id ?? null}
       />
     </div>
   );

@@ -1,12 +1,17 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import type { Database } from "@/lib/database.types";
 
 /**
  * Server-side Supabase client for use in Server Components, Server Actions,
  * and Route Handlers. Reads/writes auth cookies via next/headers.
+ *
+ * Wrapped in React `cache`: during one server render the layout and the page share a single client
+ * instead of each building their own. Outside a render (server actions, route handlers) `cache` is a
+ * pass-through, so every call still gets a fresh client there.
  */
-export async function createClient() {
+export const createClient = cache(async function createClient() {
   const cookieStore = await cookies();
 
   return createServerClient<Database>(
@@ -31,7 +36,19 @@ export async function createClient() {
       },
     },
   );
-}
+});
+
+/**
+ * The signed-in user, verified with Supabase Auth. Cached per server render, so the layout's check and
+ * the page's check cost one Auth round trip instead of one each.
+ */
+export const getAuthUser = cache(async () => {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user;
+});
 
 /**
  * Supabase client with no session, for public reference data (sports, positions).
