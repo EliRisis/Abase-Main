@@ -41,7 +41,9 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // Generated images (icon, apple-icon, OG/Twitter cards) and other static files never need a session, so the
+  // proxy (and its Supabase Auth round trip) is skipped for them. "icon" also covers /icons/*.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icons|manifest.webmanifest|sw.js|robots.txt|sitemap.xml|llms.txt).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|opengraph-image|twitter-image|manifest.webmanifest|sw.js|swe-worker-|robots.txt|sitemap.xml|llms.txt).*)",
   ],
 };

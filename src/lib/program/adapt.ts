@@ -19,8 +19,6 @@ export interface AdaptResult {
   notes: string[];
 }
 
-export const FEEDBACK_LABEL: Record<SessionFeedback, string> = { too_easy: "Too easy", just_right: "Just right", too_hard: "Too hard" };
-
 /**
  * `feedback` and `checkins` are newest first. The rules are deliberately simple and explainable:
  *  - 2 of the last 3 sessions felt too hard            -> lighter week

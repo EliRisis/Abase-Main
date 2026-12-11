@@ -49,14 +49,18 @@ export async function saveSetsAction(updates: { id: string; repsCompleted: numbe
   const parsed = z.array(setUpdateSchema).max(40).safeParse(updates);
   if (!parsed.success) throw new Error("Invalid set values");
   const { supabase, user } = await requireUser();
-  for (const u of parsed.data) {
-    const { error } = await supabase
-      .from("exercise_logs")
-      .update({ reps_completed: u.repsCompleted ?? null, weight: u.weight ?? null, completed: u.completed ?? true })
-      .eq("id", u.id)
-      .eq("user_id", user.id);
-    if (error) throw new Error(error.message);
-  }
+  // up to 40 independent row updates: send them together instead of one round trip each
+  const results = await Promise.all(
+    parsed.data.map((u) =>
+      supabase
+        .from("exercise_logs")
+        .update({ reps_completed: u.repsCompleted ?? null, weight: u.weight ?? null, completed: u.completed ?? true })
+        .eq("id", u.id)
+        .eq("user_id", user.id),
+    ),
+  );
+  const failed = results.find((r) => r.error);
+  if (failed?.error) throw new Error(failed.error.message);
 }
 
 /** Mark every set not yet ticked off as done with its pre-filled / prescribed numbers. */

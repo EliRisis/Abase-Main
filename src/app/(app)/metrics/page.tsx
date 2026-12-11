@@ -11,15 +11,8 @@ export const metadata = { title: "Metrics" };
 export default async function MetricsPage() {
   const { supabase, user, profile } = await requireOnboardedProfile();
 
-  const { data: position } = profile.position_id
-    ? await supabase
-        .from("positions")
-        .select("archetype_id")
-        .eq("id", profile.position_id)
-        .maybeSingle()
-    : { data: null };
-
-  const [{ data: allMetrics }, { data: myLogs }, { data: archetypeLinks }] = await Promise.all([
+  const [{ data: position }, { data: allMetrics }, { data: myLogs }, { data: archetypeLinks }] = await Promise.all([
+    profile.position_id ? supabase.from("positions").select("archetype_id").eq("id", profile.position_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("metric_definitions").select("*").order("sort_order"),
     supabase
       .from("metric_logs")

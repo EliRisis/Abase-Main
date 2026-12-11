@@ -4,7 +4,6 @@
 import type { TrainingSetting } from "../database.types";
 
 export type Session = "weight_room" | "field" | "recovery";
-export const SESSION_ORDER: Session[] = ["field", "weight_room", "recovery"];
 
 export const SESSION_LABEL: Record<Session, string> = {
   weight_room: "Weight Room",

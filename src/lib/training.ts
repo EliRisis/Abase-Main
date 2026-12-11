@@ -55,8 +55,6 @@ export const INTENSITY_LABEL: Record<IntensityLevel, string> = {
   high: "High intensity",
 };
 
-export const INTENSITY_RANK: Record<IntensityLevel, number> = { low: 1, moderate: 2, high: 3 };
-
 /** Badge variant names used by <Badge />. */
 export const INTENSITY_VARIANT: Record<IntensityLevel, "success" | "warning" | "danger"> = {
   low: "success",
@@ -222,6 +220,5 @@ export const LEVELS: ExperienceLevel[] = ["beginner", "intermediate", "advanced"
 export const LEVEL_LABEL: Record<ExperienceLevel, string> = { beginner: "Beginner", intermediate: "Intermediate", advanced: "Advanced" };
 
 
-export const DAY_OPTIONS = [2, 3, 4, 5, 6] as const;
 /** 0 = full length. */
 export const SESSION_MINUTE_OPTIONS = [30, 45, 0] as const;

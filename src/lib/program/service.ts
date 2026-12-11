@@ -3,7 +3,7 @@
 // Every function takes the caller's client, so RLS decides what is visible/writable and
 // the same code is used by server actions and by the tests.
 import type { ExperienceLevel, Json, SessionFeedback, Tables, TrainingPhase, TrainingSetting } from "../database.types";
-import { assignModuleSessions, groupSessions, sessionsDoneFor, type Session } from "./sessions";
+import { assignModuleSessions, groupSessions, type Session } from "./sessions";
 import { aggregateProfile, ATTRIBUTES, vectorFromRow, type Attribute } from "./attributes";
 import { assembleProgram, buildSingleSession, TEMPLATES, type AssembledDay, type FixedDay, type TemplateId } from "./assembler";
 import { blendPositions, buildAssembleInput, loadAthlete, loadContent, loadPosition, movePointer, type AthleteState, type Client, type Content, type PositionInfo } from "./data";
@@ -534,16 +534,17 @@ export async function dayTargets(supabase: Client, userId: string, rows: DayExer
 export async function refreshDayTargets(supabase: Client, userId: string, dayId: string, today: string): Promise<{ changed: number }> {
   const rows = await loadDayExercises(supabase, dayId);
   const targets = await dayTargets(supabase, userId, rows, today);
-  let changed = 0;
-  for (const r of rows) {
-    if (!r.exercise_id) continue;
-    const t = targets.get(r.exercise_id);
-    if (!t || t.weight == null) continue;
-    if (r.target_weight !== null && Number(r.target_weight) === t.weight && r.weight_unit === t.unit) continue;
-    const { error } = await supabase.from("user_program_day_exercises").update({ target_weight: t.weight, weight_unit: t.unit }).eq("id", r.id);
-    if (!error) changed++;
-  }
-  return { changed };
+  // each row is its own update, so they are sent together rather than one round trip at a time
+  const results = await Promise.all(
+    rows.map((r) => {
+      if (!r.exercise_id) return null;
+      const t = targets.get(r.exercise_id);
+      if (!t || t.weight == null) return null;
+      if (r.target_weight !== null && Number(r.target_weight) === t.weight && r.weight_unit === t.unit) return null;
+      return supabase.from("user_program_day_exercises").update({ target_weight: t.weight, weight_unit: t.unit }).eq("id", r.id);
+    }),
+  );
+  return { changed: results.filter((res) => res && !res.error).length };
 }
 
 // ------------------------------------------------------------------ start a session
@@ -615,8 +616,6 @@ export async function startProgramDay(supabase: Client, userId: string, dayId: s
   }
   return { ok: true, progressLogId: log.id, setting: pick };
 }
-
-export const sessionsDone = sessionsDoneFor;
 
 // ------------------------------------------------------------------ swap
 export type SwapMode = "recovery" | "lighter";
@@ -798,13 +797,6 @@ export async function startModuleWorkout(
   return { ok: true, progressLogId: log.id, setting: pick };
 }
 
-/** The sessions a module workout is made of, in order (used by the dashboard and module pages). */
-export async function moduleWorkoutSessions(supabase: Client, workoutId: string): Promise<Session[]> {
-  const { data } = await supabase.from("workout_exercises").select("order_index, exercise:exercises(setting)").eq("workout_id", workoutId).order("order_index");
-  const items = (data ?? []).map((r) => ({ setting: ((r.exercise as unknown as { setting: TrainingSetting } | null)?.setting ?? "either") as TrainingSetting }));
-  return groupSessions(assignModuleSessions(items).map((i) => ({ setting: i.session }))).map((g) => g.setting);
-}
-
 // ------------------------------------------------------------------ plateau response
 /**
  * After a metric is logged (or removed): if the set of plateaued metrics changed since the
@@ -854,11 +846,13 @@ export async function submitSessionFeedback(
     }
     // upcoming weights reflect the rating straight away
     const latest = athlete.activeProgram ?? prog;
-    for (const track of TRACKS) {
-      const p = pointerOf(latest, track);
-      const { data: upcoming } = await supabase.from("user_program_days").select("id").eq("program_id", latest.id).eq("setting", track).eq("week_number", p.cycle).gte("day_number", p.day);
-      for (const d of upcoming ?? []) await refreshDayTargets(supabase, userId, d.id, athlete.today);
-    }
+    await Promise.all(
+      TRACKS.map(async (track) => {
+        const p = pointerOf(latest, track);
+        const { data: upcoming } = await supabase.from("user_program_days").select("id").eq("program_id", latest.id).eq("setting", track).eq("week_number", p.cycle).gte("day_number", p.day);
+        await Promise.all((upcoming ?? []).map((d) => refreshDayTargets(supabase, userId, d.id, athlete.today)));
+      }),
+    );
   }
   return { ok: true, adapted };
 }
@@ -887,20 +881,21 @@ export async function completeAsPrescribed(
   ]);
   const pdeMap = new Map((pde ?? []).map((r) => [r.id, r]));
   const weMap = new Map((we ?? []).map((r) => [r.id, r]));
-  let updated = 0;
-  for (const st of sets ?? []) {
-    if (st.completed) continue;
-    if (only?.programDayExerciseId && st.program_day_exercise_id !== only.programDayExerciseId) continue;
-    if (only?.workoutExerciseId && st.workout_exercise_id !== only.workoutExerciseId) continue;
-    const p = st.program_day_exercise_id ? pdeMap.get(st.program_day_exercise_id) : null;
-    const w = st.workout_exercise_id ? weMap.get(st.workout_exercise_id) : null;
-    const repsText = p?.reps ?? w?.reps ?? "";
-    const reps = st.reps_completed ?? parseRepRange(repsText)?.max ?? null;
-    const weight = st.weight ?? (p?.target_weight != null ? Number(p.target_weight) : null);
-    const { error } = await supabase.from("exercise_logs").update({ reps_completed: reps, weight, completed: true }).eq("id", st.id).eq("user_id", userId);
-    if (!error) updated++;
-  }
-  return { ok: true, updated };
+  // one update per set, sent together rather than one round trip at a time
+  const results = await Promise.all(
+    (sets ?? []).map((st) => {
+      if (st.completed) return null;
+      if (only?.programDayExerciseId && st.program_day_exercise_id !== only.programDayExerciseId) return null;
+      if (only?.workoutExerciseId && st.workout_exercise_id !== only.workoutExerciseId) return null;
+      const p = st.program_day_exercise_id ? pdeMap.get(st.program_day_exercise_id) : null;
+      const w = st.workout_exercise_id ? weMap.get(st.workout_exercise_id) : null;
+      const repsText = p?.reps ?? w?.reps ?? "";
+      const reps = st.reps_completed ?? parseRepRange(repsText)?.max ?? null;
+      const weight = st.weight ?? (p?.target_weight != null ? Number(p.target_weight) : null);
+      return supabase.from("exercise_logs").update({ reps_completed: reps, weight, completed: true }).eq("id", st.id).eq("user_id", userId);
+    }),
+  );
+  return { ok: true, updated: results.filter((res) => res && !res.error).length };
 }
 
 /** Last logged top weight x reps per exercise (to prefill and to show "last time"). */
@@ -922,8 +917,9 @@ export async function lastLogged(supabase: Client, userId: string, exerciseIds: 
  * The athlete as Today and Program need them: a program from before the day cycle is rebuilt into it (the old one
  * is archived with its logs), and there is always a cycle built ahead.
  */
-export async function loadReadyAthlete(supabase: Client, userId: string): Promise<AthleteState | null> {
-  const athlete = await loadAthlete(supabase, userId);
+export async function loadReadyAthlete(supabase: Client, userId: string, knownProfile?: Parameters<typeof loadAthlete>[3]): Promise<AthleteState | null> {
+  // only the first read may use the caller's profile: the reloads below follow writes
+  const athlete = await loadAthlete(supabase, userId, undefined, knownProfile);
   const prog = athlete?.activeProgram;
   if (!athlete || !prog) return athlete;
   if (!prog.gym_days) {

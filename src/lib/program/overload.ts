@@ -42,10 +42,6 @@ export function parseRepRange(reps: string): RepRange | null {
 const roundTo = (n: number, step: number) => Math.round(n / step) * step;
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000);
 
-export function estimateOneRepMax(weight: number, reps: number): number {
-  return reps <= 1 ? weight : weight * (1 + reps / 30);
-}
-
 export interface SuggestArgs {
   /** Most recent session first. Sessions with no completed weighted set are ignored. */
   history: SessionHistory[];

@@ -31,12 +31,13 @@ const asRationale = (j: Json): Rationale => (j && typeof j === "object" && !Arra
 export default async function ProgramPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { welcome } = await searchParams;
   const { supabase, user, profile } = await requireOnboardedProfile();
-  const athlete = await loadReadyAthlete(supabase, user.id);
-  const program = athlete?.activeProgram ?? null;
-  const [{ data: sportPositions }, { count: archivedCount }] = await Promise.all([
+  // the athlete load and these two lookups are independent, so they run together
+  const [athlete, { data: sportPositions }, { count: archivedCount }] = await Promise.all([
+    loadReadyAthlete(supabase, user.id, profile),
     supabase.from("positions").select("id, name, slug").eq("sport_id", profile.sport_id ?? "").order("name"),
     supabase.from("user_programs").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "archived"),
   ]);
+  const program = athlete?.activeProgram ?? null;
   const positions = sportPositions ?? [];
   const defaults = {
     positionId: program?.position_id ?? profile.position_id,
@@ -95,13 +96,16 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
   );
 
   // the current cycle of each track and everything after it
-  const { data: blockRaw } = await supabase
-    .from("user_program_days")
-    .select("*, user_program_day_exercises(*, exercise:exercises(slug, movement_pattern, prescription_mode, description, equipment))")
-    .eq("program_id", program.id)
-    .gte("week_number", Math.min(program.gym_cycle, program.field_cycle))
-    .order("week_number")
-    .order("day_number");
+  const [{ data: blockRaw }, { data: userPlan }] = await Promise.all([
+    supabase
+      .from("user_program_days")
+      .select("*, user_program_day_exercises(*, exercise:exercises(slug, movement_pattern, prescription_mode, description, equipment))")
+      .eq("program_id", program.id)
+      .gte("week_number", Math.min(program.gym_cycle, program.field_cycle))
+      .order("week_number")
+      .order("day_number"),
+    supabase.from("user_plans").select("id, plan:plans(name)").eq("user_id", user.id).eq("status", "active").maybeSingle(),
+  ]);
   const blockDays = ((blockRaw ?? []) as unknown as DayRow[]).map((d) => ({
     ...d,
     user_program_day_exercises: [...(d.user_program_day_exercises ?? [])].sort((a, b) => a.order_index - b.order_index),
@@ -135,7 +139,6 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
     pattern: r.exercise?.movement_pattern as ExerciseLine["pattern"],
   });
 
-  const { data: userPlan } = await supabase.from("user_plans").select("id, plan:plans(name)").eq("user_id", user.id).eq("status", "active").maybeSingle();
   const modulePlan = (userPlan?.plan as unknown as { name: string } | null) ?? null;
 
   const weekProfile = weekDays.length

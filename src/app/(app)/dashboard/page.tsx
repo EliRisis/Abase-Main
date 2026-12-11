@@ -38,19 +38,20 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // The assembled weekly program is the default, better path once an athlete
   // has built one. Legacy single-module enrollment (below) still works for
   // anyone who hasn't, or who prefers to browse modules on their own.
-  const { data: activeProgram } = await supabase.from("user_programs").select("id").eq("user_id", user.id).eq("status", "active").maybeSingle();
+  const [{ data: activeProgram }, { data: userPlan }, { data: streakLogs }] = (await Promise.all([
+    supabase.from("user_programs").select("id").eq("user_id", user.id).eq("status", "active").maybeSingle(),
+    supabase
+      .from("user_plans")
+      .select("*, plan:plans(id,name,slug,weeks,days_per_week,sport:sports(name))")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .maybeSingle(),
+    supabase.from("progress_logs").select("completed_at").eq("user_id", user.id).not("completed_at", "is", null).order("completed_at", { ascending: false }).limit(200),
+  ])) as unknown as [{ data: { id: string } | null }, { data: UserPlanWithPlan | null }, { data: { completed_at: string | null }[] | null }];
   // Standalone modules stay usable next to the program (`?view=module`): they are logged
   // as extra sessions and count toward readiness and history like everything else.
   if (activeProgram && view !== "module") redirect("/today");
 
-  const { data: userPlan } = (await supabase
-    .from("user_plans")
-    .select("*, plan:plans(id,name,slug,weeks,days_per_week,sport:sports(name))")
-    .eq("user_id", user.id)
-    .eq("status", "active")
-    .maybeSingle()) as unknown as { data: UserPlanWithPlan | null };
-
-  const { data: streakLogs } = await supabase.from("progress_logs").select("completed_at").eq("user_id", user.id).not("completed_at", "is", null).order("completed_at", { ascending: false }).limit(200);
   const streak = computeStreak((streakLogs ?? []).map((l) => l.completed_at!));
 
   if (!userPlan && activeProgram) {
@@ -91,13 +92,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   }
 
   // A module is worked through in order: Day 1, 2, 3 ... The next one not completed is up.
-  const { data: planWorkouts } = (await supabase
-    .from("plan_workouts")
-    .select("*, workout:workouts(id,name,description,estimated_minutes)")
-    .eq("plan_id", userPlan.plan_id)
-    .order("week_number")
-    .order("day_number")) as unknown as { data: PlanWorkoutWithWorkout[] | null };
-  const { data: planLogs } = (await supabase.from("progress_logs").select("plan_workout_id, setting, completed_at").eq("user_plan_id", userPlan.id)) as unknown as { data: WeekLog[] | null };
+  const [{ data: planWorkouts }, { data: planLogs }] = (await Promise.all([
+    supabase
+      .from("plan_workouts")
+      .select("*, workout:workouts(id,name,description,estimated_minutes)")
+      .eq("plan_id", userPlan.plan_id)
+      .order("week_number")
+      .order("day_number"),
+    supabase.from("progress_logs").select("plan_workout_id, setting, completed_at").eq("user_plan_id", userPlan.id),
+  ])) as unknown as [{ data: PlanWorkoutWithWorkout[] | null }, { data: WeekLog[] | null }];
   const completedIds = new Set((planLogs ?? []).filter((l) => l.completed_at).map((l) => l.plan_workout_id));
   const upNext = (planWorkouts ?? []).find((w) => w.workout && !completedIds.has(w.id));
   const finished = (planWorkouts ?? []).length > 0 && !upNext;
@@ -117,20 +120,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     );
   }
 
-  const { data: myPosition } = profile.position_id ? await supabase.from("positions").select("name, slug").eq("id", profile.position_id).maybeSingle() : { data: null };
   const weekNumber = upNext?.week_number ?? 1;
   const weekWorkouts = (planWorkouts ?? []).filter((w) => w.week_number === weekNumber);
   const weekLogs = planLogs;
   const today = upNext;
   const todayDayNumber = today?.day_number ?? 1;
 
-  const { data: todayExercises } = today?.workout
-    ? ((await supabase
-        .from("workout_exercises")
-        .select("*, exercise:exercises(name, setting, equipment, movement_pattern)")
-        .eq("workout_id", today.workout.id)
-        .order("order_index")) as unknown as { data: WorkoutExerciseWithExercise[] | null })
-    : { data: [] as WorkoutExerciseWithExercise[] };
+  const [{ data: myPosition }, { data: todayExercises }] = await Promise.all([
+    profile.position_id ? supabase.from("positions").select("name, slug").eq("id", profile.position_id).maybeSingle() : Promise.resolve({ data: null }),
+    today?.workout
+      ? (supabase
+          .from("workout_exercises")
+          .select("*, exercise:exercises(name, setting, equipment, movement_pattern)")
+          .eq("workout_id", today.workout.id)
+          .order("order_index") as unknown as Promise<{ data: WorkoutExerciseWithExercise[] | null }>)
+      : Promise.resolve({ data: [] as WorkoutExerciseWithExercise[] }),
+  ]);
 
   // Split the flat module workout into its weight-room / field / recovery sessions.
   const assigned = assignModuleSessions((todayExercises ?? []).map((we) => ({ we, setting: (we.exercise?.setting ?? "either") as TrainingSetting })));

@@ -33,8 +33,8 @@ const hrefFor = (t: Track, offset: number) => (offset === 0 ? `/today?t=${slugOf
 /** One day per track: the one that is up now. Arrows and swipes look at neighbouring days without moving anything. */
 export default async function TodayPage({ searchParams }: { searchParams: Promise<{ t?: string; d?: string }> }) {
   const { t: trackParam, d: offsetParam } = await searchParams;
-  const { supabase, user } = await requireOnboardedProfile();
-  const athlete = await loadReadyAthlete(supabase, user.id);
+  const { supabase, user, profile } = await requireOnboardedProfile();
+  const athlete = await loadReadyAthlete(supabase, user.id, profile);
   const program = athlete?.activeProgram ?? null;
   // no assembled program: Today is the module dashboard, as before
   if (!athlete || !program) redirect("/dashboard?view=module");
