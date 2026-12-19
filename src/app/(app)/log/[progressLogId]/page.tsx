@@ -50,12 +50,12 @@ interface Card {
   unit: string;
   mode: PrescriptionMode | null;
   session: Session;
-  /** warmup / main / secondary / accessory / finisher; null for module workouts, which have no blocks. */
+  /** warmup / primer / main / secondary / accessory / core / finisher; null for module workouts, which have no blocks. */
   block: string | null;
   logs: SetLog[];
 }
 
-const BLOCK_LABEL: Record<string, string> = { warmup: "Warm-up", main: "Main", secondary: "Secondary", accessory: "Accessory", finisher: "Finisher" };
+const BLOCK_LABEL: Record<string, string> = { warmup: "Warm-up", primer: "Power primer", main: "Main", secondary: "Secondary", accessory: "Accessory", core: "Core", finisher: "Finisher" };
 
 export default async function LogWorkoutPage({ params }: { params: Promise<{ progressLogId: string }> }) {
   const { progressLogId } = await params;

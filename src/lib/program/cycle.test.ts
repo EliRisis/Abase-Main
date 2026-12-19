@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { canDo, DEFAULT_EQUIPMENT, EQUIPMENT_KEYS, parseRequirements } from "../equipment";
-import { assembleProgram, BALANCE_BAND, validateProgram, type AssembleInput } from "./assembler";
-import { focusLabel, groupVolume, MUSCLE_GROUPS } from "./focus";
+import { assembleProgram, validateProgram, type AssembleInput } from "./assembler";
+import { focusLabel, groupVolume } from "./focus";
 import { drillDistance, prescribe } from "./prescription";
 import { isBehind, isDue, nextPointer } from "./schedule";
 
@@ -54,7 +54,11 @@ for (const gym of [2, 3, 4, 5, 6]) {
         for (const [track, n] of [["weight_room", gym], ["field", field]] as const) {
           const days = result.days.filter((d) => d.weekNumber === w && d.setting === track);
           assert.deepEqual(days.map((d) => d.dayNumber), Array.from({ length: n }, (_, i) => i + 1));
-          for (const d of days) if (d.intensity !== "low") assert.ok(d.exercises.length >= 9, `${track} day ${d.dayNumber} of cycle ${w}: ${d.exercises.length} exercises`);
+          // sessions are built from blocks now, not padded to a fixed count
+          for (const d of days) {
+            const working = d.exercises.filter((x) => x.block !== "warmup").length;
+            if (d.intensity !== "low") assert.ok(working >= (track === "weight_room" ? 5 : 3), `${track} day ${d.dayNumber} of cycle ${w}: ${working} working exercises`);
+          }
         }
       }
       const wrong = validateProgram(result, cfg).filter((v) => ["day-count", "setting-mismatch", "wrong-track", "empty-session", "equipment", "level"].includes(v.rule));
@@ -62,13 +66,14 @@ for (const gym of [2, 3, 4, 5, 6]) {
     });
   }
 
-  test(`${gym} gym days: muscle groups are balanced over a cycle`, () => {
+  test(`${gym} gym days: muscle groups stay in proportion over a cycle`, () => {
     const result = assembleProgram(input({ days: { weight_room: gym, field: 3 } }));
     const days = result.days.filter((d) => d.weekNumber === 1 && d.setting === "weight_room" && d.intensity !== "low");
     const volume = groupVolume(days.flatMap((d) => d.exercises.filter((x) => x.block !== "warmup").map((x) => ({ muscles: byId.get(x.exerciseId)!.muscles, sets: x.sets }))));
-    const mean = MUSCLE_GROUPS.reduce((s, g) => s + volume[g], 0) / MUSCLE_GROUPS.length;
-    const off = MUSCLE_GROUPS.filter((g) => volume[g] < mean * BALANCE_BAND.low || volume[g] > mean * BALANCE_BAND.high).map((g) => `${g} ${volume[g]} (mean ${mean.toFixed(1)})`);
-    assert.deepEqual(off, []);
+    // no big group gets more than 2.5x another (the old 70-130% band assumed every session was padded to 11 exercises)
+    const major = ["Back", "Chest", "Shoulders", "Quads", "Hamstrings", "Glutes"] as const;
+    const vals = major.map((g) => volume[g]);
+    assert.ok(Math.min(...vals) > 0 && Math.max(...vals) / Math.min(...vals) <= 2.5, major.map((g) => `${g} ${volume[g]}`).join(", "));
   });
 }
 
@@ -120,7 +125,7 @@ for (const [label, equipment] of [
       const result = assembleProgram(cfg);
       for (const d of result.days) {
         for (const x of d.exercises) assert.ok(canDo(requiresOf.get(x.exerciseId)!, have), `${x.name} needs ${requiresOf.get(x.exerciseId)}`);
-        if (d.intensity !== "low") assert.ok(d.exercises.length >= 8, `${days} days, ${d.setting} day ${d.dayNumber} of cycle ${d.weekNumber}: ${d.exercises.length} exercises`);
+        if (d.intensity !== "low") assert.ok(d.exercises.length >= 6, `${days} days, ${d.setting} day ${d.dayNumber} of cycle ${d.weekNumber}: ${d.exercises.length} exercises`);
       }
       assert.deepEqual(validateProgram(result, cfg).filter((v) => ["equipment", "empty-session", "day-count", "wrong-track"].includes(v.rule)), []);
     }

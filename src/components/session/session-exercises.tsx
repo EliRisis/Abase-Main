@@ -6,9 +6,11 @@ import type { MovementPattern } from "@/lib/database.types";
 
 const BLOCK_LABEL: Record<string, string> = {
   warmup: "Warm-up",
+  primer: "Power primer",
   main: "Main",
   secondary: "Secondary",
   accessory: "Accessory",
+  core: "Core",
   finisher: "Finisher",
 };
 
@@ -34,7 +36,7 @@ export interface ExerciseLine {
  *   recovery     ->  a plain checklist
  */
 export function SessionExercises({ session, lines }: { session: Session; lines: ExerciseLine[] }) {
-  const blocks = ["warmup", "main", "secondary", "accessory", "finisher"].filter((b) => lines.some((l) => l.block === b));
+  const blocks = ["warmup", "primer", "main", "secondary", "accessory", "core", "finisher"].filter((b) => lines.some((l) => l.block === b));
   return (
     <div className="flex flex-col gap-section">
       {blocks.map((b) => (

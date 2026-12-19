@@ -44,7 +44,7 @@ import {
   type WeekPlan,
 } from "./periodization";
 import { canDo, EQUIPMENT_KEYS } from "../equipment";
-import { estimateMinutes, prescribe, type Block, type RolePrescription } from "./prescription";
+import { estimateMinutes, GYM_BLOCK_SETS, prescribe, type Block, type RolePrescription } from "./prescription";
 import { clampDays } from "./schedule";
 import { focusLabel, groupVolume, groupWeights, MUSCLE_GROUPS, primaryGroup, type MuscleGroup } from "./focus";
 
@@ -177,11 +177,10 @@ export type SessionSetting = "weight_room" | "field" | "recovery";
 
 /** The two tracks a program is made of. Every session belongs to exactly one. */
 export type Track = "weight_room" | "field";
-/** A full session aims for this many exercises (session length limits still apply). */
-export const EXERCISES_PER_SESSION: Record<Track, number> = { weight_room: 11, field: 10 };
 /** Every muscle group should land within this share of the average over a gym cycle. */
-export const MAX_CORE_PER_SESSION = 2;
 export const BALANCE_BAND = { low: 0.7, high: 1.3 };
+/** Balancing may move sets only inside these ranges, so a main lift stays a main lift and an accessory stays small. */
+export const BALANCE_RANGE: Partial<Record<Block, [number, number]>> = { primer: [2, 4], main: [3, 5], secondary: [3, 4], accessory: [2, 3], core: [2, 3], finisher: [2, 4] };
 
 interface SlotDef {
   block: Block;
@@ -191,6 +190,10 @@ interface SlotDef {
   modes?: PrescriptionMode[];
   /** Warm-up safe: not a max-effort or heavy movement. */
   light?: boolean;
+  /** Coaching tiers (exercise_tier) that may fill the slot. Untagged exercises never fill a slot that names tiers. */
+  tiers?: string[];
+  /** Preferred movement planes, best first (h_push, v_pull ...). Relaxed when nothing fits. */
+  planes?: string[];
 }
 interface TemplateDef {
   id: TemplateId;
@@ -200,7 +203,18 @@ interface TemplateDef {
   contrib: Partial<AttributeVector>;
   load: { lower: number; upper: number; cns: number };
   slots: SlotDef[];
+  /** Session A, B, C ...: the nth session of this template in a cycle uses variants[n]. */
+  variants?: SlotDef[][];
 }
+const slotsOf = (tpl: TemplateDef, variant: number): SlotDef[] => (tpl.variants ? tpl.variants[variant % tpl.variants.length] : tpl.slots);
+
+// Gym session blocks. The tier is the exercise's coaching role: only a main-tier lift can be a main lift,
+// accessories are never heavy compounds, and a primer is a short explosive move before the heavy work.
+const primerSlot = (patterns: MovementPattern[]): SlotDef => ({ block: "primer", role: "power", patterns, tiers: ["primer"], min: 0 });
+const mainSlot = (patterns: MovementPattern[], planes?: string[], role: Attribute = "strength"): SlotDef => ({ block: "main", role, patterns, planes, tiers: ["main"], min: 0 });
+const secondarySlot = (patterns: MovementPattern[], planes?: string[]): SlotDef => ({ block: "secondary", role: "strength", patterns, planes, tiers: ["main", "secondary"], min: 0 });
+const accessorySlot = (patterns: MovementPattern[], planes?: string[]): SlotDef => ({ block: "accessory", role: "strength", patterns, planes, tiers: ["accessory"], min: 0 });
+const coreSlot = (patterns: MovementPattern[] = ["core", "carry", "rotational"]): SlotDef => ({ block: "core", role: "strength", patterns, tiers: ["core"], min: 0 });
 
 const TEMPLATE_TRACK: Record<TemplateId, Track> = {
   lower_strength: "weight_room",
@@ -230,52 +244,45 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
     id: "lower_strength", label: "Lower-Body Strength", focus: "strength", intensity: "high",
     contrib: { strength: 0.7, power: 0.15, mobility: 0.05, coordination: 0.05, conditioning: 0.05 },
     load: { lower: 3, upper: 0, cns: 2 },
-    slots: [
-      WARM_MOB, WARM_ACT,
-      { block: "main", role: "strength", patterns: ["squat"], min: 6 },
-      { block: "main", role: "strength", patterns: ["hinge"], min: 6 },
-      { block: "secondary", role: "strength", patterns: ["single_leg"], min: 4 },
-      { block: "accessory", role: "strength", patterns: ["hinge", "single_leg", "carry"], min: 3 },
-      { block: "accessory", role: "strength", patterns: ["core", "carry"], min: 3 },
+    slots: [],
+    variants: [
+      // A: squat day
+      [WARM_MOB, WARM_ACT, primerSlot(["hinge"]), mainSlot(["squat"]), secondarySlot(["hinge"]), secondarySlot(["single_leg"]), accessorySlot(["hinge"]), accessorySlot(["single_leg"]), coreSlot(["core"]), coreSlot()],
+      // B: hinge day
+      [WARM_MOB, WARM_ACT, primerSlot(["hinge"]), mainSlot(["hinge"]), secondarySlot(["squat"]), secondarySlot(["single_leg"]), accessorySlot(["squat"]), accessorySlot(["single_leg", "hinge"]), coreSlot(["core"]), coreSlot()],
     ],
   },
   upper_strength: {
     id: "upper_strength", label: "Upper-Body Strength", focus: "strength", intensity: "high",
     contrib: { strength: 0.8, coordination: 0.1, mobility: 0.1 },
     load: { lower: 0, upper: 3, cns: 1.5 },
-    slots: [
-      WARM_MOB, WARM_ACT,
-      { block: "main", role: "strength", patterns: ["upper_push"], min: 6 },
-      { block: "main", role: "strength", patterns: ["upper_pull"], min: 6 },
-      { block: "secondary", role: "strength", patterns: ["upper_push"], min: 4 },
-      { block: "secondary", role: "strength", patterns: ["upper_pull"], min: 4 },
-      { block: "accessory", role: "strength", patterns: ["core", "carry"], min: 3 },
-      { block: "accessory", role: "mobility", patterns: ["upper_pull", "upper_push"], min: 3 },
+    slots: [],
+    variants: [
+      // A: horizontal press day, pulls outweigh pushes
+      [WARM_MOB, WARM_ACT, mainSlot(["upper_push"], ["h_push"]), secondarySlot(["upper_pull"], ["h_pull"]), secondarySlot(["upper_pull", "upper_push"], ["v_pull", "v_push"]), accessorySlot(["upper_pull"], ["h_pull"]), accessorySlot(["upper_pull", "upper_push"]), accessorySlot(["upper_push", "upper_pull"]), coreSlot(["core", "carry"])],
+      // B: vertical pull day
+      [WARM_MOB, WARM_ACT, mainSlot(["upper_pull"], ["v_pull"]), secondarySlot(["upper_push"], ["v_push"]), secondarySlot(["upper_push", "upper_pull"], ["h_push", "h_pull"]), accessorySlot(["upper_pull"], ["h_pull"]), accessorySlot(["upper_pull", "upper_push"]), accessorySlot(["upper_pull", "upper_push"]), coreSlot(["core", "carry"])],
     ],
   },
   full_strength: {
     id: "full_strength", label: "Full-Body Strength", focus: "strength", intensity: "high",
     contrib: { strength: 0.75, power: 0.1, coordination: 0.05, mobility: 0.1 },
     load: { lower: 2, upper: 2, cns: 2.5 },
-    slots: [
-      WARM_MOB, WARM_ACT,
-      { block: "main", role: "strength", patterns: ["squat", "hinge"], min: 6 },
-      { block: "main", role: "strength", patterns: ["upper_push"], min: 6 },
-      { block: "main", role: "strength", patterns: ["upper_pull"], min: 6 },
-      { block: "secondary", role: "strength", patterns: ["single_leg", "hinge"], min: 4 },
-      { block: "accessory", role: "strength", patterns: ["core"], min: 3 },
+    slots: [],
+    variants: [
+      [WARM_MOB, WARM_ACT, primerSlot(["hinge"]), mainSlot(["squat"]), mainSlot(["upper_push"], ["h_push"]), secondarySlot(["hinge"]), secondarySlot(["upper_pull"], ["h_pull"]), accessorySlot(["single_leg", "hinge"]), accessorySlot(["upper_pull"], ["h_pull"]), coreSlot(["core"])],
+      [WARM_MOB, WARM_ACT, primerSlot(["hinge"]), mainSlot(["hinge"]), mainSlot(["upper_pull"], ["v_pull"]), secondarySlot(["single_leg"]), secondarySlot(["upper_push"], ["v_push"]), accessorySlot(["squat", "single_leg"]), accessorySlot(["upper_pull"], ["h_pull"]), coreSlot(["core", "carry"])],
+      [WARM_MOB, WARM_ACT, primerSlot(["hinge"]), mainSlot(["squat"]), mainSlot(["upper_pull"], ["h_pull"]), secondarySlot(["hinge"]), secondarySlot(["upper_push"], ["h_push"]), accessorySlot(["single_leg", "hinge"]), accessorySlot(["upper_pull"], ["h_pull"]), coreSlot(["core", "carry"])],
     ],
   },
   gym_power: {
     id: "gym_power", label: "Power", focus: "power", intensity: "high",
     contrib: { power: 0.6, speed: 0.2, strength: 0.1, coordination: 0.1 },
     load: { lower: 2.5, upper: 1, cns: 3 },
-    slots: [
-      WARM_MOB, WARM_ACT,
-      { block: "main", role: "power", patterns: ["hinge", "squat"], min: 5 },
-      { block: "secondary", role: "power", patterns: ["upper_push", "core", "rotational"], min: 6 },
-      { block: "accessory", role: "strength", patterns: ["hinge", "single_leg"], min: 4 },
-      { block: "accessory", role: "coordination", patterns: ["core"], min: 4 },
+    slots: [],
+    variants: [
+      [WARM_MOB, WARM_ACT, primerSlot(["hinge"]), primerSlot(["upper_push", "core", "hinge"]), mainSlot(["squat"], undefined, "power"), secondarySlot(["single_leg"]), secondarySlot(["upper_pull"], ["h_pull"]), accessorySlot(["hinge"]), accessorySlot(["upper_pull", "upper_push"]), coreSlot(["core", "rotational"])],
+      [WARM_MOB, WARM_ACT, primerSlot(["hinge"]), primerSlot(["upper_push", "core", "hinge"]), mainSlot(["hinge"], undefined, "power"), secondarySlot(["squat"]), secondarySlot(["upper_pull"], ["v_pull", "h_pull"]), accessorySlot(["single_leg"]), accessorySlot(["upper_pull", "upper_push"]), coreSlot(["core", "rotational"])],
     ],
   },
   power: {
@@ -735,6 +742,11 @@ function scoreCandidate(
   if (e.positionScope.some((p) => p === input.positionId || p === input.secondaryPositionId)) score += 6;
   for (const a of input.emphasis.slice(0, 2)) score += (e.attrs[a] / 10) * 5; // extra focus tilts every pick a little
 
+  if (slot.planes) {
+    const at = slot.planes.findIndex((pl) => planeOf(e) === pl);
+    if (at >= 0) score += (slot.planes.length - at) * 6;
+  }
+  if (slot.tiers && e.tier === slot.tiers[0]) score += 8;
   if (ctx.lockedIds.has(e.id)) score -= 40;
   const prevWeek = ctx.usedLastWeek.get(tpl.id);
   if (prevWeek?.has(e.id) && slot.block !== "warmup") score -= 14;
@@ -799,7 +811,12 @@ function pickForSlot(
     const cands: { e: ExerciseInput; score: number }[] = [];
     for (const e of pool) {
       if (dayUsed.has(e.id)) continue;
+      if (e.subPattern && dayUsed.has(`sub:${e.subPattern}`)) continue;
       if (!fitsTrack(e, session)) continue;
+      if (slot.tiers && !(e.tier && tiersFor(slot, pass.patterns).includes(e.tier))) continue;
+      // a second heavy axial lift (back squat, deadlift) is never a complement to the main lift of the day
+      if (slot.block === "secondary" && e.tier === "main" && e.attrs.strength >= 8 && (e.subPattern === "squat_bilateral" || e.subPattern === "hinge_deadlift")) continue;
+      if (slot.planes && pass.patterns && !slot.planes.includes(planeOf(e) ?? "")) continue;
       if (!isWarm && !pass.reuse && ctx.used.has(e.id)) continue;
       if (slot.patterns && pass.patterns && !(e.pattern && slot.patterns.includes(e.pattern))) continue;
       if (!pass.patterns && e.pattern) {
@@ -807,7 +824,7 @@ function pickForSlot(
         if (tpl.load.lower === 0 && LOWER.has(e.pattern)) continue;
         if (tpl.load.upper === 0 && (e.pattern === "upper_push" || e.pattern === "upper_pull")) continue;
       }
-      if (e.attrs[slot.role] < slot.min - pass.minDrop) continue;
+      if (!slot.tiers && e.attrs[slot.role] < slot.min - pass.minDrop) continue;
       if (slot.modes && pass.patterns && !slot.modes.includes(e.mode)) continue;
       if (slot.light && !isLight(e)) continue;
       if (intensity === "low" && !isLowOk(e)) continue;
@@ -830,15 +847,34 @@ function pickForSlot(
 
 type Role = { e: ExerciseInput; slot: SlotDef; goEasy: boolean; session: Track };
 
-function fillSlots(tpl: TemplateDef, intensity: Intensity, pool: ExerciseInput[], ctx: WeekCtx, last: LastTrained | null, date: string, input: AssembleInput, session: Track): Role[] {
+/** The tiers a slot accepts. A main slot never relaxes; a secondary may borrow an accessory, an accessory a secondary. */
+function tiersFor(slot: SlotDef, strict: boolean): string[] {
+  const t = slot.tiers ?? [];
+  if (strict || slot.block === "main" || slot.block === "primer" || slot.block === "core") return t;
+  return slot.block === "secondary" ? [...t, "accessory"] : [...t, "secondary"];
+}
+
+/** The movement plane of a gym exercise: h_push, v_push, h_pull, v_pull, squat, hinge, single_leg, core. */
+export function planeOf(e: ExerciseInput): string | null {
+  const sp = e.subPattern ?? "";
+  for (const k of ["squat", "hinge", "single_leg", "h_push", "v_push", "h_pull", "v_pull"]) if (sp.startsWith(k)) return k;
+  if (sp.startsWith("core")) return "core";
+  if (sp) return null;
+  if (e.pattern === "squat" || e.pattern === "hinge" || e.pattern === "single_leg") return e.pattern;
+  if (e.pattern === "core") return "core";
+  return null;
+}
+
+function fillSlots(tpl: TemplateDef, intensity: Intensity, pool: ExerciseInput[], ctx: WeekCtx, last: LastTrained | null, date: string, input: AssembleInput, session: Track, variant = 0): Role[] {
   const dayUsed = new Set<string>();
   const roles: Role[] = [];
-  const seen = ctx.tplSeen.get(tpl.id) ?? 0;
-  ctx.tplSeen.set(tpl.id, seen + 1);
+  const seen = variant;
   // a locked main lift belongs to its own session: other slots avoid it so the lock can hold (a soft preference, not a filter,
   // because thin pools would otherwise be forced into repeats)
   ctx.lockedIds = new Set([...ctx.locks.values()].map((e) => e.id));
-  tpl.slots.forEach((slot, idx) => {
+  slotsOf(tpl, variant).forEach((slot, idx) => {
+    // a power primer only goes before heavy work for athletes past the beginner level (it is always there on a power day)
+    if (slot.block === "primer" && tpl.id !== "gym_power" && (input.level === "beginner" || intensity !== "high")) return;
     // Main lifts stay the same all block (progressive overload needs the same lift week to week); everything
     // else rotates. If the locked lift can't be used this week (a deload, a limitation, recovery spacing) the
     // slot falls back to a normal pick for that week only and the lock is kept.
@@ -848,6 +884,7 @@ function fillSlots(tpl: TemplateDef, intensity: Intensity, pool: ExerciseInput[]
     if (!pick) return;
     if (lockKey && !locked) ctx.locks.set(lockKey, pick.e);
     dayUsed.add(pick.e.id);
+    if (pick.e.subPattern) dayUsed.add(`sub:${pick.e.subPattern}`);
     roles.push({ e: pick.e, slot, goEasy: pick.goEasy, session });
     if (slot.block === "warmup") ctx.used.add(`w:${pick.e.id}`);
     else ctx.used.add(pick.e.id);
@@ -1021,7 +1058,8 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
         if (input.lighten && date < input.lighten.until && tpl.intensity !== "low") volume = Math.round(volume * input.lighten.mul);
         volume = Math.min(100, Math.max(20, volume));
 
-        const roles = fillSlots(tpl, dayIntensity, pool, ctx, state[track].lastTrained, date, input, track);
+        const occurrence = placedDays.filter((x) => x.t === t && x.off < off).length;
+        const roles = fillSlots(tpl, dayIntensity, pool, ctx, state[track].lastTrained, date, input, track, occurrence);
         ctx.daysLeft = Math.max(0, ctx.daysLeft - 1);
         const built = finalizeDay({ week: wk.week, dayNumber, date, tpl, track, dayIntensity, volume, wk, roles, input, level: input.level });
         weekDays.push({ off, day: built.day, items: built.items });
@@ -1043,7 +1081,7 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
     // A finisher only joins a session of its own track, so a gym session never picks up field work or the reverse.
     const addFinisher = (a: Attribute, minWeight: number, why: string, slack = 0): boolean => {
       const candidates = weekDays
-        .filter((w) => w.day.intensity !== "low" && w.items.filter((i) => i.block === "finisher").length < 2)
+        .filter((w) => w.day.intensity !== "low" && w.items.filter((i) => i.block === "finisher").length < (w.day.setting === "weight_room" ? 1 : 2) && (w.day.setting !== "weight_room" || w.items.filter((i) => i.block !== "warmup").length < 9))
         .sort((x, y) => RANK[x.day.intensity] - RANK[y.day.intensity] || (TEMPLATES[y.day.template].contrib[a] ?? 0) - (TEMPLATES[x.day.template].contrib[a] ?? 0) || x.items.length - y.items.length);
       for (const target of candidates) {
         if (input.sessionMinutes && target.day.estMinutes + 5 > input.sessionMinutes + slack) continue;
@@ -1051,6 +1089,8 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
         const dayUsed = new Set(target.items.map((i) => i.e.id));
         const options = fullPool
           .filter((e) => fitsTrack(e, target.day.setting) && e.attrs[a] >= minWeight && !used.has(e.id) && !dayUsed.has(e.id) && !e.loadedAreas.some((x) => limited.has(x)))
+          .filter((e) => target.day.setting !== "weight_room" || (!!e.tier && ["accessory", "core", "primer"].includes(e.tier)))
+          .filter((e) => !e.subPattern || !target.items.some((i) => i.e.subPattern === e.subPattern))
           .filter((e) => !(isHeavy(e) && neighbours.some((n) => n.items.some((i) => isHeavy(i.e) && i.e.pattern === e.pattern && e.pattern && OVERLOAD_PATTERNS.has(e.pattern)))))
           .filter((e) => (target.day.intensity === "high" ? true : !isMaxEffort(e)))
           .sort((x, y) => y.attrs[a] - x.attrs[a] || x.name.localeCompare(y.name));
@@ -1098,10 +1138,9 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
       }
     }
 
-    fillSessions(weekDays, fullPool, input, used, limited, wk.week);
     const gymWeek = weekDays.filter((w) => w.day.setting === "weight_room" && w.day.intensity !== "low");
     if (gymWeek.length >= 2) {
-      const short = balanceVolume(gymWeek, input);
+      const short = wk.deload ? [] : balanceVolume(gymWeek, input);
       if (short.length > 0 && !wk.deload) weekNotes.push(`${short.join(" and ")} get less work than the rest: your equipment or go-easy flags leave too few options.`);
     }
     for (const w of weekDays) retitle(w, input);
@@ -1129,81 +1168,7 @@ const slotOffsets = (n: number): number[] => Array.from({ length: n }, (_, i) =>
 
 const rxOf = (x: AssembledExercise) => ({ mode: x.mode, sets: x.sets, reps: x.reps });
 
-function addExercise(target: WeekDay, e: ExerciseInput, role: Attribute, input: AssembleInput) {
-  const rx = prescribe(e, role, { intensity: target.day.intensity, volumePct: target.day.volumePct, level: input.level, block: "accessory" }, e.rolePrescriptions[role] ?? null);
-  target.day.exercises.push({
-    exerciseId: e.id, name: e.name, block: "accessory", role, order: target.day.exercises.length, sets: rx.sets, reps: rx.reps,
-    restSeconds: rx.restSeconds, loadPct: rx.loadPct, rxNote: rx.note, mode: e.mode, pattern: e.pattern, goEasy: false, setting: target.day.setting,
-  });
-  target.items.push({ e, block: "accessory" });
-}
-
-/** The muscle groups a gym session is allowed to add accessory work for. */
-function themeOf(t: TemplateId): readonly MuscleGroup[] {
-  if (t === "lower_strength") return ["Quads", "Hamstrings", "Glutes", "Core"];
-  if (t === "upper_strength") return ["Back", "Chest", "Shoulders", "Arms"];
-  return MUSCLE_GROUPS;
-}
-
 const volumeOf = (days: WeekDay[]) => groupVolume(days.flatMap((w) => w.items.map((it, i) => ({ muscles: it.block === "warmup" ? [] : it.e.muscles, sets: w.day.exercises[i].sets }))));
-
-/**
- * Top every training session up to a full one. In the weight room the next exercise goes to the least trained
- * muscle group of the cycle (within the day's theme); on the field it follows the session's focus.
- */
-function fillSessions(weekDays: WeekDay[], pool: ExerciseInput[], input: AssembleInput, used: Set<string>, limited: Set<LimitationBodyArea>, week: number) {
-  const open = new Set(weekDays.filter((w) => w.day.intensity !== "low"));
-  const gymDays = weekDays.filter((w) => w.day.setting === "weight_room");
-  while (open.size > 0) {
-    const target = [...open].sort((a, b) => a.day.exercises.length - b.day.exercises.length)[0];
-    const track = target.day.setting;
-    if (target.day.exercises.length >= EXERCISES_PER_SESSION[track]) {
-      open.delete(target);
-      continue;
-    }
-    const inDay = new Set(target.items.map((i) => i.e.id));
-    const minutes = target.day.exercises.map(rxOf);
-    const fits = (e: ExerciseInput) => !input.sessionMinutes || estimateMinutes([...minutes, { mode: e.mode, sets: 2, reps: "10" }]) <= input.sessionMinutes;
-    // filling must not turn a day into a pile of planks
-    const coreFull = target.items.filter((i) => i.e.pattern === "core").length >= MAX_CORE_PER_SESSION;
-    const ok = (e: ExerciseInput) =>
-      !(coreFull && e.pattern === "core") && fitsTrack(e, track) && !inDay.has(e.id) && !e.loadedAreas.some((a) => limited.has(a)) && fits(e) && (target.day.intensity === "high" || !isMaxEffort(e));
-    let pick: ExerciseInput | undefined;
-    let role: Attribute = TEMPLATES[target.day.template].focus;
-    if (track === "weight_room") {
-      const volume = volumeOf(gymDays);
-      const groups = [...themeOf(target.day.template)].sort((a, b) => volume[a] - volume[b]);
-      const wider = input.equipment ? [...MUSCLE_GROUPS].filter((g) => !groups.includes(g)).sort((a, b) => volume[a] - volume[b]) : [];
-      for (const [list, reuse] of [[groups, false], [groups, true], [wider, false], [wider, true]] as const) {
-        for (const g of list) {
-          const options = pool
-            .filter((e) => ok(e) && primaryGroup(e.muscles) === g && (reuse || !used.has(e.id)) && e.pattern !== "mobility")
-            // lighter lifts first: this is accessory work, the heavy lifting is already in the day
-            .sort((x, y) => Number(isHeavy(x)) - Number(isHeavy(y)) || x.name.localeCompare(y.name));
-          if (options.length === 0) continue;
-          pick = options[(week - 1 + (input.variation ?? 0)) % Math.min(3, options.length)];
-          break;
-        }
-        if (pick) break;
-      }
-      role = "strength";
-    } else {
-      const wanted: Attribute[] = [role, target.day.exercises.length % 2 === 0 ? "mobility" : "coordination"];
-      role = wanted[target.day.exercises.length % 2];
-      const options = pool
-        .filter((e) => ok(e) && !used.has(e.id) && e.attrs[role] >= 5)
-        .sort((x, y) => y.attrs[role] - x.attrs[role] || x.name.localeCompare(y.name));
-      if (options.length) pick = options[(week - 1 + (input.variation ?? 0)) % Math.min(4, options.length)];
-      else if (input.equipment) pick = pool.filter((e) => ok(e) && !used.has(e.id)).sort((x, y) => y.attrs[role] - x.attrs[role] || x.name.localeCompare(y.name))[0];
-    }
-    if (!pick) {
-      open.delete(target);
-      continue;
-    }
-    addExercise(target, pick, role, input);
-    used.add(pick.id);
-  }
-}
 
 /**
  * Even out sets across muscle groups over one gym cycle by adding a set where a group is behind and taking one
@@ -1211,6 +1176,7 @@ function fillSessions(weekDays: WeekDay[], pool: ExerciseInput[], input: Assembl
  */
 function balanceVolume(days: WeekDay[], input: AssembleInput): MuscleGroup[] {
   const rows = days.flatMap((w) => w.items.map((it, i) => ({ w, it, x: w.day.exercises[i] }))).filter((r) => r.it.block !== "warmup");
+  const range = (b: Block) => BALANCE_RANGE[b] ?? [1, 6];
   const roomFor = (w: WeekDay, x: AssembledExercise) =>
     !input.sessionMinutes || estimateMinutes(w.day.exercises.map((y) => ({ ...rxOf(y), sets: y === x ? y.sets + 1 : y.sets }))) <= input.sessionMinutes;
   for (let guard = 0; guard < 200; guard++) {
@@ -1221,7 +1187,7 @@ function balanceVolume(days: WeekDay[], input: AssembleInput): MuscleGroup[] {
     const high = [...sorted].reverse().find((g) => volume[g] > mean * BALANCE_BAND.high);
     if (!low && !high) return [];
     const up = low
-      ? rows.filter((r) => primaryGroup(r.it.e.muscles) === low && r.x.sets < 6 && roomFor(r.w, r.x)).sort((a, b) => a.x.sets - b.x.sets)[0]
+      ? rows.filter((r) => primaryGroup(r.it.e.muscles) === low && r.x.sets < range(r.it.block)[1] && roomFor(r.w, r.x)).sort((a, b) => a.x.sets - b.x.sets)[0]
       : undefined;
     if (up) {
       up.x.sets += 1;
@@ -1229,7 +1195,7 @@ function balanceVolume(days: WeekDay[], input: AssembleInput): MuscleGroup[] {
     }
     const heavyGroup = high ?? sorted[sorted.length - 1];
     const down = rows
-      .filter((r) => (groupWeights(r.it.e.muscles)[heavyGroup] ?? 0) > 0 && r.x.sets > (r.it.block === "main" ? 3 : 2) && (!low || !(groupWeights(r.it.e.muscles)[low] ?? 0)))
+      .filter((r) => (groupWeights(r.it.e.muscles)[heavyGroup] ?? 0) > 0 && r.x.sets > range(r.it.block)[0] && (!low || !(groupWeights(r.it.e.muscles)[low] ?? 0)))
       .sort((a, b) => b.x.sets - a.x.sets)[0];
     if (!down) break;
     down.x.sets -= 1;
@@ -1280,7 +1246,6 @@ export function buildSingleSession(
   const tpl = TEMPLATES[args.template];
   const roles = fillSlots(tpl, args.intensity, pool, ctx, null, date, input, args.track);
   const built = finalizeDay({ week: args.week, dayNumber: args.dayNumber, date, tpl, track: args.track, dayIntensity: args.intensity, volume: args.volumePct, wk, roles, input, level: input.level });
-  fillSessions([built as WeekDay], eligiblePool(input), input, new Set([...args.usedElsewhere, ...built.items.map((i) => i.e.id)]), ctx.limited, args.week);
   retitle(built as WeekDay, input);
   const { day } = built;
   if (args.note) day.note = [args.note, day.note].filter(Boolean).join(" ");
@@ -1309,17 +1274,20 @@ function finalizeDay(args: {
       { intensity: args.dayIntensity, volumePct: args.volume, level: args.level, block: r.slot.block, goEasy: r.goEasy, focus: input.emphasis.slice(0, 2).includes(r.slot.role) && !args.wk.deload },
       r.e.rolePrescriptions[r.slot.role] ?? null,
     );
+    const cap = args.track === "weight_room" ? GYM_BLOCK_SETS[r.slot.block] : undefined;
+    const sets = cap && !r.goEasy ? Math.max(2, Math.min(cap[1], rx.sets)) : rx.sets;
     return {
       exerciseId: r.e.id, name: r.e.name, block: r.slot.block, role: r.slot.role, order,
-      sets: rx.sets, reps: rx.reps, restSeconds: rx.restSeconds, loadPct: rx.loadPct, rxNote: rx.note,
+      sets, reps: rx.reps, restSeconds: rx.restSeconds, loadPct: rx.loadPct, rxNote: rx.note,
       mode: r.e.mode, pattern: r.e.pattern, goEasy: r.goEasy, setting: args.track,
     };
   });
   let exercises = build(roles);
   const limit = input.sessionMinutes;
   if (limit) {
-    // fit the athlete's session length: drop finishers, then accessories, then secondary work, then extra warm-ups
-    const dropOrder: Block[] = ["finisher", "accessory", "secondary", "warmup"];
+    // fit the athlete's session length: finisher first, then the primer, an accessory, a core move, secondary work, extra warm-ups.
+    // The main lift is never dropped.
+    const dropOrder: Block[] = ["finisher", "primer", "accessory", "core", "secondary", "warmup"];
     const minutes = () => estimateMinutes(exercises.map((x) => ({ mode: x.mode, sets: x.sets, reps: x.reps })));
     for (const block of dropOrder) {
       while (minutes() > limit) {

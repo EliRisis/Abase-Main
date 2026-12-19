@@ -8,7 +8,7 @@ import { directGroups, MUSCLE_GROUPS, type MuscleGroup } from "./focus";
 export type AuditGroup = "anatomy" | "coverage" | "warmup" | "core" | "court" | "field";
 export const ALL_GROUPS: AuditGroup[] = ["anatomy", "coverage", "warmup", "core", "court", "field"];
 /** Raise as steps land. */
-export const ACTIVE_GROUPS: AuditGroup[] = [];
+export const ACTIVE_GROUPS: AuditGroup[] = ["anatomy"];
 
 // ------------------------------------------------------------------ the fixture
 export interface FixtureContent {

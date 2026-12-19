@@ -5,7 +5,10 @@
 import type { ExperienceLevel, IntensityLevel, PrescriptionMode } from "../database.types";
 import type { Attribute } from "./attributes";
 
-export type Block = "warmup" | "main" | "secondary" | "accessory" | "finisher";
+export type Block = "warmup" | "primer" | "main" | "secondary" | "accessory" | "core" | "finisher";
+
+/** Working sets a gym block may carry: a main lift gets the most, an accessory the least. */
+export const GYM_BLOCK_SETS: Partial<Record<Block, [number, number]>> = { primer: [2, 4], main: [3, 5], secondary: [3, 4], accessory: [2, 3], core: [2, 3], finisher: [2, 4] };
 
 export interface RolePrescription {
   sets: number;
@@ -158,6 +161,8 @@ function scaleSets(sets: number, ctx: RxContext): number {
 /** Secondary and accessory lifts are not prescribed like the main lift of the day. */
 function blockAdjust(base: Base, mode: PrescriptionMode, role: Attribute, block: Block): Base {
   if (block === "main" || block === "warmup") return base;
+  if (block === "primer") return { ...base, sets: Math.min(base.sets, 3) };
+  if (block === "core") return { ...base, sets: Math.min(3, Math.max(2, base.sets - (mode === "loaded" ? 1 : 0))) };
   if (mode === "loaded" && role === "strength") {
     return block === "secondary"
       ? { sets: 3, reps: "6-8", rest: 90, load: 75 }
