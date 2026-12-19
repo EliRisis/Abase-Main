@@ -16,9 +16,8 @@ test("the matrix covers every position, phase, level and equipment profile", () 
   assert.equal(new Set(cases.map((c) => c.field)).size, 5);
 });
 
-// KNOWN FAILURE until step 2: the old 5 and 6 day splits stack heavy pushes on consecutive days.
-// Found by the harness on its first run; step 2 replaces the split logic. Marked todo so it is reported, not hidden.
-test("every program in the matrix passes validateProgram", { todo: "fixed by step 2 (explicit split tables)" }, () => {
+// (the old 5 and 6 day splits stacked heavy pushes on consecutive days; step 2 replaced them with explicit split tables)
+test("every program in the matrix passes validateProgram", () => {
   const bad: string[] = [];
   for (const c of matrix(content)) for (const v of validateProgram(assembleProgram(c.input), c.input)) bad.push(`${c.label}: ${v.rule} ${v.detail}`);
   assert.deepEqual(bad.slice(0, 5), []);

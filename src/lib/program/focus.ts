@@ -13,7 +13,11 @@ const GROUP_OF: Record<string, MuscleGroup> = {
   Quads: "Quads", Legs: "Quads", "Patellar Tendon": "Quads",
   Hamstrings: "Hamstrings",
   Glutes: "Glutes", "Glute Med": "Glutes",
-  Core: "Core", Obliques: "Core",
+  Core: "Core", Obliques: "Core", "Hip Flexors": "Core",
+  // legs below and beside the big three: the calf, shin and inner thigh work counts toward the leg groups
+  Calves: "Quads", Achilles: "Quads", Ankles: "Quads", "Tibialis Anterior": "Quads", Adductors: "Quads",
+  Hips: "Glutes",
+  Neck: "Back", "T-Spine": "Back",
 };
 
 export const QUALITY_LABEL: Record<Attribute, string> = {
