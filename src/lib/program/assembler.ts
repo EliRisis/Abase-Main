@@ -71,6 +71,18 @@ export interface ExerciseInput {
   minLevel: ExperienceLevel;
   /** Muscle groups worked, main one first. */
   muscles: string[];
+  /** Coaching role: main, secondary, accessory, primer, core, warmup; field: speed, agility, plyo, skill, conditioning, recovery. */
+  tier?: string | null;
+  /** The exact movement (bench_press, push_up, ...): at most one per session. */
+  subPattern?: string | null;
+  /** Core only: anti_extension, anti_rotation, anti_lateral, flexion, rotational_power. */
+  coreCategory?: string | null;
+  /** Where it can be done: "court" and/or "field". */
+  surfaces?: string[];
+  /** Ground contacts per rep (plyometrics). */
+  contactsPerRep?: number;
+  /** Warm-up part: raise, mobilize_lower, activate_upper, potentiate_lower, dynamic, footwork, strides ... */
+  warmupRole?: string | null;
 }
 export interface PhaseConfig {
   sessionsPerWeek: number;
@@ -115,6 +127,11 @@ export interface AssembleInput {
   /** Bumped to force different rotation picks (e.g. after a plateau). */
   variation?: number;
   fixed?: FixedDay[];
+  /** What the athlete plays on: a basketball court or a field. */
+  surface?: "court" | "field";
+  /** Position and sport slugs, for position-specific training choices. */
+  positionSlug?: string;
+  sportSlug?: string;
   /** Equipment keys the athlete has. null/undefined = everything. */
   equipment?: readonly string[] | null;
   /** How many days are in each track's cycle. Defaults to the phase's usual number. */

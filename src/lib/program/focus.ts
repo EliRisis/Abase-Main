@@ -36,6 +36,13 @@ export function groupWeights(muscles: string[]): Partial<Record<MuscleGroup, num
   return out;
 }
 
+/** Every major group an exercise touches, main one first. */
+export function directGroups(muscles: string[]): MuscleGroup[] {
+  const out: MuscleGroup[] = [];
+  for (const m of muscles) { const g = GROUP_OF[m]; if (g && !out.includes(g)) out.push(g); }
+  return out;
+}
+
 export function primaryGroup(muscles: string[]): MuscleGroup | null {
   for (const m of muscles) if (GROUP_OF[m]) return GROUP_OF[m];
   return null;
