@@ -219,6 +219,7 @@ export type Database = {
       }
       exercises: {
         Row: {
+          surfaces: string[]
           core_category: string 
           warmup_role: string 
           sub_pattern: string 
@@ -252,6 +253,7 @@ export type Database = {
           video_url: string | null
         }
         Insert: {
+          surfaces?: string[]
           core_category?: string 
           warmup_role?: string 
           sub_pattern?: string 
@@ -285,6 +287,7 @@ export type Database = {
           video_url?: string | null
         }
         Update: {
+          surfaces?: string[]
           core_category?: string 
           warmup_role?: string 
           sub_pattern?: string 
@@ -1005,6 +1008,7 @@ export type Database = {
           id: string
           name: string
           slug: string
+          surface: string
         }
         Insert: {
           created_at?: string
@@ -1012,6 +1016,7 @@ export type Database = {
           id?: string
           name: string
           slug: string
+          surface?: string
         }
         Update: {
           created_at?: string
@@ -1019,6 +1024,7 @@ export type Database = {
           id?: string
           name?: string
           slug?: string
+          surface?: string
         }
         Relationships: []
       }

@@ -154,6 +154,8 @@ export function eligiblePool(input: AssembleInput): ExerciseInput[] {
       (e.positionScope.length === 0 || e.positionScope.some((p) => positions.includes(p))) &&
       (e.pattern !== "rotational" || input.rotational) &&
       canDo(e.requires, have) &&
+      // a court athlete never gets a drill that needs a field, and a field athlete never gets a court-only version
+      (e.surfaces ?? ["court", "field"]).includes(input.surface ?? "field") &&
       LEVEL_RANK[e.minLevel] <= level,
   );
 }

@@ -13,6 +13,7 @@ import { isBehind, pointerOf, sessionTitle } from "@/lib/program/schedule";
 import { type Session } from "@/lib/program/sessions";
 import type { Track } from "@/lib/program/assembler";
 import { loadReadyAthlete, type DayExerciseRow } from "@/lib/program/service";
+import { loadUserSurface, surfaceWord } from "@/lib/program/surface";
 import { ATTRIBUTES, ATTRIBUTE_LABEL, BODY_AREA_LABEL, INTENSITY_LABEL, PHASE_LABEL, SIDE_LABEL } from "@/lib/training";
 import { cn } from "@/lib/utils";
 import type { Json, Tables, TrainingAttribute } from "@/lib/database.types";
@@ -38,6 +39,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
     supabase.from("user_programs").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "archived"),
   ]);
   const positions = sportPositions ?? [];
+  const surface = await loadUserSurface(supabase, user.id);
   const defaults = {
     positionId: program?.position_id ?? profile.position_id,
     secondaryPositionId: program ? program.secondary_position_id : profile.secondary_position_id,
@@ -45,6 +47,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
     gymDays: program?.gym_days ?? profile.gym_days,
     fieldDays: program?.field_days ?? profile.field_days,
     sessionMinutes: program?.session_minutes ?? profile.session_minutes,
+    surface,
   };
   const nameOf = (id: string | null) => positions.find((p) => p.id === id)?.name ?? "your position";
   const slugOf = (id: string | null) => positions.find((p) => p.id === id)?.slug ?? null;
@@ -90,7 +93,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
       focus={emphasisAttrs}
       current={current}
       archivedCount={archivedCount ?? 0}
-      summary={`${nameOf(defaults.positionId)}${defaults.secondaryPositionId ? ` + ${nameOf(defaults.secondaryPositionId)}` : ""} · ${PHASE_LABEL[program.phase]}${defaults.gymDays ? ` · ${defaults.gymDays} gym, ${defaults.fieldDays} field days` : ""}${defaults.sessionMinutes ? ` · ${defaults.sessionMinutes} min` : ""}`}
+      summary={`${nameOf(defaults.positionId)}${defaults.secondaryPositionId ? ` + ${nameOf(defaults.secondaryPositionId)}` : ""} · ${PHASE_LABEL[program.phase]}${defaults.gymDays ? ` · ${defaults.gymDays} gym, ${defaults.fieldDays} ${surface} days` : ""}${defaults.sessionMinutes ? ` · ${defaults.sessionMinutes} min` : ""}`}
     />
   );
 
@@ -207,9 +210,9 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
     };
 
     return (
-      <section className="flex flex-col gap-section" aria-label={`${track === "field" ? "Field" : "Gym"} days`}>
+      <section className="flex flex-col gap-section" aria-label={`${track === "field" ? surfaceWord(surface) : "Gym"} days`}>
         {legacy ? null : rows.length === 0 ? (
-          <p className="text-body text-muted">No {track === "field" ? "field / court" : "gym"} days yet.</p>
+          <p className="text-body text-muted">No {track === "field" ? surface : "gym"} days yet.</p>
         ) : (
           <ShowMoreWeeks initial={cycles.slice(0, 1).map(group)} more={cycles.slice(1).map(group)} />
         )}
@@ -301,7 +304,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
         )}
       </div>
 
-      <TrackTabs defaultTrack={defaultTrack} field={trackPanel("field")} gym={trackPanel("weight_room")} />
+      <TrackTabs surface={surface} defaultTrack={defaultTrack} field={trackPanel("field")} gym={trackPanel("weight_room")} />
 
       <section className="flex flex-col gap-3 surface-card p-card">
         <h2 className="text-heading">What this cycle trains</h2>

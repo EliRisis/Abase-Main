@@ -9,7 +9,8 @@ import { FieldLogger } from "@/components/workout/field-logger";
 import { FinishWorkoutButton } from "@/components/workout/finish-workout-button";
 import { RecoveryLogger } from "@/components/workout/recovery-logger";
 import { parseRepRange } from "@/lib/program/overload";
-import { fieldSpec, SESSION_HINT, SESSION_LABEL, type Session } from "@/lib/program/sessions";
+import { fieldSpec, type Session } from "@/lib/program/sessions";
+import { loadUserSurface, sessionHint, sessionLabel, surfaceWord } from "@/lib/program/surface";
 import { lastLogged } from "@/lib/program/service";
 import { whyNoteFor } from "@/lib/program/why";
 import { createClient } from "@/lib/supabase/server";
@@ -161,6 +162,9 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
       if (t.exercise_id && (!best.has(t.exercise_id) || v < best.get(t.exercise_id)!)) best.set(t.exercise_id, v);
     }
   }
+  const surface = await loadUserSurface(supabase, user.id);
+  const SESSION_LABEL = sessionLabel(surface);
+  const SESSION_HINT = sessionHint(surface);
   const remaining = logs.filter((l) => !l.completed).length;
   // Miller's law: no unbroken list over 7. Program sessions group by block, in the order the blocks appear.
   const groups: { block: string | null; cards: Card[] }[] = [];
@@ -169,7 +173,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
     if (last && last.block === c.block) last.cards.push(c);
     else groups.push({ block: c.block, cards: [c] });
   }
-  const finishLabel = session === "weight_room" ? "Finish weight room" : session === "field" ? "Finish field session" : "Finish recovery";
+  const finishLabel = session === "weight_room" ? "Finish weight room" : session === "field" ? `Finish ${surfaceWord(surface).toLowerCase()} session` : "Finish recovery";
 
   return (
     <div className="flex flex-col gap-page pb-28">

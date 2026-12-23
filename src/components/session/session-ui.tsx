@@ -1,6 +1,7 @@
 import { PositionIcon } from "@/components/icons/app-icon";
 import { FieldIcon, RecoveryIcon, WeightRoomIcon } from "@/components/icons";
-import { SESSION_HINT, SESSION_LABEL, type Session } from "@/lib/program/sessions";
+import type { Session } from "@/lib/program/sessions";
+import { sessionHint, sessionLabel, type Surface } from "@/lib/program/surface";
 import { cn } from "@/lib/utils";
 
 const ICONS = { weight_room: WeightRoomIcon, field: FieldIcon, recovery: RecoveryIcon } as const;
@@ -20,8 +21,11 @@ export function SessionHeader({
   action,
   className,
   positionSlug,
+  surface = "field",
 }: {
   positionSlug?: string | null;
+  /** Court for basketball, field for everything else: only the words change. */
+  surface?: Surface;
   session: Session;
   meta?: React.ReactNode;
   action?: React.ReactNode;
@@ -41,8 +45,8 @@ export function SessionHeader({
         <SessionIcon session={session} size={24} />
       </span>
       <div className="min-w-0 flex-1">
-        <h3 className="text-heading">{SESSION_LABEL[session]}</h3>
-        <p className="mt-1 truncate text-caption text-muted">{meta ?? SESSION_HINT[session]}</p>
+        <h3 className="text-heading">{sessionLabel(surface)[session]}</h3>
+        <p className="mt-1 truncate text-caption text-muted">{meta ?? sessionHint(surface)[session]}</p>
       </div>
       {positionSlug && <PositionIcon slug={positionSlug} size={28} className="rounded-control" />}
       {action}

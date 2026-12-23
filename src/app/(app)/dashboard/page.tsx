@@ -8,7 +8,8 @@ import type { ExerciseLine } from "@/components/session/session-exercises";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { assignModuleSessions, equipmentFor, groupSessions, SESSION_SHORT, sessionsDoneFor, type Session } from "@/lib/program/sessions";
+import { assignModuleSessions, equipmentFor, groupSessions, sessionsDoneFor, type Session } from "@/lib/program/sessions";
+import { loadUserSurface, sessionShort } from "@/lib/program/surface";
 import { computeStreak } from "@/lib/progress-stats";
 import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,8 @@ type WeekLog = { plan_workout_id: string | null; setting: Session | null; comple
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const { view } = await searchParams;
   const { supabase, user, profile } = await requireOnboardedProfile();
+  const surface = await loadUserSurface(supabase, user.id);
+  const SESSION_SHORT = sessionShort(surface);
 
   // The assembled weekly program is the default, better path once an athlete
   // has built one. Legacy single-module enrollment (below) still works for
@@ -220,6 +223,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               minutes={todaySessions.length === 1 ? today.workout!.estimated_minutes : null}
               equipment={equipmentFor(s.rows.map((r) => ({ equipment: r.we.exercise?.equipment ?? null })))}
               positionSlug={myPosition?.slug}
+              surface={surface}
               position={todaySessions.length > 1 ? `${i + 1} of ${todaySessions.length}` : undefined}
               status={todayDoneSet.has(s.setting) ? "done" : todayLogs.some((l) => l.setting === s.setting || l.setting === null) ? "started" : "todo"}
               action={startInput ? startWorkoutAction.bind(null, { ...startInput, setting: s.setting }) : undefined}

@@ -7,7 +7,8 @@ import { CountUp } from "@/components/workout/count-up";
 import { SessionFeedback } from "@/components/workout/session-feedback";
 import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { assignModuleSessions, groupSessions, SESSION_LABEL, SESSION_SHORT, sessionsDoneFor, type Session } from "@/lib/program/sessions";
+import { assignModuleSessions, groupSessions, sessionsDoneFor, type Session } from "@/lib/program/sessions";
+import { loadUserSurface, sessionLabel, sessionShort } from "@/lib/program/surface";
 import { createClient } from "@/lib/supabase/server";
 import { sessionTitle } from "@/lib/program/schedule";
 import type { TrainingSetting } from "@/lib/database.types";
@@ -34,6 +35,9 @@ export default async function SessionDonePage({ params }: { params: Promise<{ pr
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
+  const surface = await loadUserSurface(supabase, user.id);
+  const SESSION_LABEL = sessionLabel(surface);
+  const SESSION_SHORT = sessionShort(surface);
 
   const { data: log } = await supabase
     .from("progress_logs")

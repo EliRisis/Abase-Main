@@ -12,7 +12,7 @@ export const MAX_GROUP_RATIO = 3;
 export const MIN_PULL_SHARE = 0.8;
 export const ALL_GROUPS: AuditGroup[] = ["anatomy", "coverage", "warmup", "core", "court", "field"];
 /** Raise as steps land. */
-export const ACTIVE_GROUPS: AuditGroup[] = ["anatomy", "coverage", "warmup", "core"];
+export const ACTIVE_GROUPS: AuditGroup[] = ["anatomy", "coverage", "warmup", "core", "court"];
 
 // ------------------------------------------------------------------ the fixture
 export interface FixtureContent {
@@ -286,7 +286,7 @@ export function auditProgram(result: AssembleResult, input: AssembleInput, group
       for (const d of result.days) for (const x of d.exercises) {
         const e = ex(exs, x.exerciseId);
         const surfaces = e.surfaces ?? ["court", "field"];
-        if (!surfaces.includes("court") || COURT_BANNED_NAMES.test(e.name)) add("court.incompatible", `${where(d)}: ${x.name} does not fit a court`);
+        if (!surfaces.includes("court") || (COURT_BANNED_NAMES.test(e.name) && !/^(court|half-court|full-court)/i.test(e.name))) add("court.incompatible", `${where(d)}: ${x.name} does not fit a court`);
       }
     }
   }

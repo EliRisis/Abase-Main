@@ -127,7 +127,7 @@ const MODERATE_OVERRIDE: Partial<Record<PrescriptionMode, Partial<Record<Attribu
 };
 
 /** Drills run as a set course: one run through is the rep, whatever its length. */
-const COURSE_DRILL = /(ladder|shuffle|footwork|shuttle|gasser|reaction|mirror|closeout|cone|\b(t|w|y|l|box|drop-step|pocket slide|5-0-5)[- ]drill\b|5-0-5|figure-8|zig-zag|court line)/i;
+const COURSE_DRILL = /(full-court|half-court|court tempo|court width|court repeat|baseline shuttle|home-to-first|base-path|round-the-bases|ladder|shuffle|footwork|shuttle|gasser|reaction|mirror|closeout|cone|\b(t|w|y|l|box|drop-step|pocket slide|5-0-5)[- ]drill\b|5-0-5|figure-8|zig-zag|court line)/i;
 
 /** The distance a drill is named for, "1 rep" for a course, or null to keep the general rule. */
 export function drillDistance(name: string): string | null {

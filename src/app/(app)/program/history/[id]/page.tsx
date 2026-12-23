@@ -8,7 +8,8 @@ import { SessionIcon } from "@/components/session/session-ui";
 import { Badge } from "@/components/ui/badge";
 import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 import { addDays } from "@/lib/program/periodization";
-import { groupSessions, SESSION_SHORT, sessionsDoneFor, type Session } from "@/lib/program/sessions";
+import { groupSessions, sessionsDoneFor, type Session } from "@/lib/program/sessions";
+import { loadUserSurface, sessionShort } from "@/lib/program/surface";
 import { INTENSITY_LABEL, INTENSITY_VARIANT, PHASE_LABEL } from "@/lib/training";
 import type { MovementPattern, Tables } from "@/lib/database.types";
 
@@ -27,6 +28,7 @@ type DayRow = Tables<"user_program_days"> & { user_program_day_exercises: (Table
 export default async function ArchivedProgramPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { supabase, user } = await requireOnboardedProfile();
+  const SESSION_SHORT = sessionShort(await loadUserSurface(supabase, user.id));
 
   const { data: program } = await supabase.from("user_programs").select("*").eq("id", id).eq("user_id", user.id).eq("status", "archived").maybeSingle();
   if (!program) notFound();

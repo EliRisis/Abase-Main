@@ -17,6 +17,7 @@ import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 import { adjustToday } from "@/lib/program/periodization";
 import { daysIn, pointerOf, sessionTitle, TRACKS, type Track } from "@/lib/program/schedule";
 import { equipmentFor } from "@/lib/program/sessions";
+import { loadUserSurface } from "@/lib/program/surface";
 import { dayTargets, loadReadyAthlete, loadRecentSessions, nearbyEvents, type DayExerciseRow } from "@/lib/program/service";
 import { evaluateReadiness, patternsFromCategory } from "@/lib/readiness";
 import { INTENSITY_LABEL, INTENSITY_VARIANT, PHASE_LABEL } from "@/lib/training";
@@ -40,6 +41,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   if (!athlete || !program) redirect("/dashboard?view=module");
 
   const today = athlete.today;
+  const surface = await loadUserSurface(supabase, user.id);
   const browsing: Track = trackParam === "gym" ? "weight_room" : "field";
   const requested = Math.trunc(Number(offsetParam)) || 0;
 
@@ -165,6 +167,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           minutes={day.est_minutes}
           equipment={equipmentFor(day.user_program_day_exercises.map((r) => ({ equipment: r.exercise?.equipment ?? null })))}
           positionSlug={positionRow?.slug}
+          surface={surface}
           status={started ? "started" : "todo"}
           action={isCurrent && !completed ? startProgramDayAction.bind(null, day.id) : undefined}
           startLabel={started ? "Continue session" : "Start session"}
@@ -252,7 +255,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
       <ReadinessCard alreadyCheckedIn={checkin ? { score: checkin.score } : null} advisory={null} todayDayId={null} />
 
-      <TrackTabs defaultTrack={defaultTrack} field={panel("field")} gym={panel("weight_room")} />
+      <TrackTabs surface={surface} defaultTrack={defaultTrack} field={panel("field")} gym={panel("weight_room")} />
     </div>
   );
 }
