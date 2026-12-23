@@ -286,9 +286,9 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
     load: { lower: 2, upper: 2, cns: 2.5 },
     slots: [],
     variants: [
-      [...GYM_WARM_FULL, primerSlot(["hinge"]), mainSlot(["squat"]), mainSlot(["upper_push"], ["h_push"]), secondarySlot(["hinge"]), secondarySlot(["upper_pull"], ["h_pull"]), accessorySlot(["hinge"]), accessorySlot(["upper_pull"], ["h_pull"]), coreSlot(["core"])],
-      [...GYM_WARM_FULL, primerSlot(["hinge"]), mainSlot(["hinge"]), mainSlot(["upper_pull"], ["v_pull"]), secondarySlot(["single_leg"]), secondarySlot(["upper_push"], ["v_push"]), accessorySlot(["squat", "single_leg"]), accessorySlot(["upper_pull"], ["v_pull", "h_pull"], ["accessory", "secondary"]), coreSlot(["core", "carry"])],
-      [...GYM_WARM_FULL, primerSlot(["hinge"]), mainSlot(["squat"]), mainSlot(["upper_pull"], ["h_pull"]), secondarySlot(["hinge"]), secondarySlot(["upper_push"], ["h_push"]), accessorySlot(["hinge"]), accessorySlot(["upper_pull"], ["h_pull"]), coreSlot(["core", "carry"])],
+      [...GYM_WARM_FULL, primerSlot(["hinge"]), mainSlot(["squat"]), mainSlot(["upper_push"], ["h_push"]), secondarySlot(["hinge"]), secondarySlot(["upper_pull"], ["h_pull"]), accessorySlot(["hinge"]), accessorySlot(["upper_pull"], ["h_pull"]), coreSlot(["core"]), coreSlot()],
+      [...GYM_WARM_FULL, primerSlot(["hinge"]), mainSlot(["hinge"]), mainSlot(["upper_pull"], ["v_pull"]), secondarySlot(["single_leg"]), secondarySlot(["upper_push"], ["v_push"]), accessorySlot(["squat", "single_leg"]), accessorySlot(["upper_pull"], ["v_pull", "h_pull"], ["accessory", "secondary"]), coreSlot(["core", "carry"]), coreSlot()],
+      [...GYM_WARM_FULL, primerSlot(["hinge"]), mainSlot(["squat"]), mainSlot(["upper_pull"], ["h_pull"]), secondarySlot(["hinge"]), secondarySlot(["upper_push"], ["h_push"]), accessorySlot(["hinge"]), accessorySlot(["upper_pull"], ["h_pull"]), coreSlot(["core", "carry"]), coreSlot()],
     ],
   },
   gym_power: {
@@ -297,8 +297,8 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
     load: { lower: 2.5, upper: 1, cns: 3 },
     slots: [],
     variants: [
-      [...GYM_WARM_FULL, primerSlot(["hinge"]), primerSlot(["upper_push", "core", "hinge"]), mainSlot(["hinge"], undefined, "power"), secondarySlot(["squat"]), secondarySlot(["upper_pull"], ["h_pull", "v_pull"]), accessorySlot(["single_leg"]), accessorySlot(["upper_pull", "upper_push"]), coreSlot(["core", "rotational"])],
-      [...GYM_WARM_FULL, primerSlot(["hinge"]), primerSlot(["upper_push", "core", "hinge"]), mainSlot(["squat"], undefined, "power"), secondarySlot(["single_leg"]), secondarySlot(["upper_pull"], ["h_pull"]), accessorySlot(["hinge"]), accessorySlot(["upper_pull", "upper_push"]), coreSlot(["core", "rotational"])],
+      [...GYM_WARM_FULL, primerSlot(["hinge"]), primerSlot(["upper_push", "core", "hinge"]), mainSlot(["hinge"], undefined, "power"), secondarySlot(["squat"]), secondarySlot(["upper_pull"], ["h_pull", "v_pull"]), accessorySlot(["single_leg"]), accessorySlot(["upper_pull", "upper_push"]), coreSlot(["core", "rotational"]), coreSlot(["core", "carry"])],
+      [...GYM_WARM_FULL, primerSlot(["hinge"]), primerSlot(["upper_push", "core", "hinge"]), mainSlot(["squat"], undefined, "power"), secondarySlot(["single_leg"]), secondarySlot(["upper_pull"], ["h_pull"]), accessorySlot(["hinge"]), accessorySlot(["upper_pull", "upper_push"]), coreSlot(["core", "rotational"]), coreSlot(["core", "carry"])],
     ],
   },
   power: {
@@ -785,6 +785,11 @@ function scoreCandidate(
     if (at >= 0) score += (slot.planes.length - at) * 10 + (at === 0 ? 14 : 0);
   }
   if (slot.tiers && e.tier === slot.tiers[0]) score += 8;
+  if (slot.block === "core" && e.coreCategory) {
+    // spread the trunk work: a category not yet trained this week wins, and a rotational athlete always gets rotational power
+    if (ctx.used.has(`cat:${e.coreCategory}`)) score -= 22;
+    if (e.coreCategory === "rotational_power" && input.rotational && !ctx.used.has("cat:rotational_power")) score += 40;
+  }
   score += positionFlavor(e, slot, input);
   if (ctx.lockedIds.has(e.id)) score -= 40;
   const prevWeek = ctx.usedLastWeek.get(tpl.id);
@@ -861,6 +866,11 @@ function pickForSlot(
     for (const e of pool) {
       if (dayUsed.has(e.id)) continue;
       if (e.subPattern && dayUsed.has(`sub:${e.subPattern}`)) continue;
+      // a field or court day carries at most one athletic core item (bear crawl, mountain climber ...)
+      // a field or court day carries at most one athletic core item (bear crawl, mountain climber ...)
+      if (session === "field" && !isWarm && e.pattern === "core" && dayUsed.has("athcore")) continue;
+      // one core exercise per category per day
+      if (slot.block === "core" && e.coreCategory && dayUsed.has(`cat:${e.coreCategory}`)) continue;
       if (!fitsTrack(e, session)) continue;
       // warm-up drills (ladders, skips, strides, activation) belong to the warm-up; only mobility doubles as recovery work
       if (isWarm ? !(e.warmupRole && (!slot.warmupRoles || slot.warmupRoles.includes(e.warmupRole))) && !!slot.warmupRoles : e.tier === "warmup" && !e.warmupRole?.startsWith("mobilize")) continue;
@@ -883,6 +893,8 @@ function pickForSlot(
       const hitsLimit = e.loadedAreas.some((a) => ctx.limited.has(a));
       if (hitsLimit && (!pass.limited || isWarm)) continue;
       if (pass.noOverload && (slot.block === "main" || slot.block === "secondary") && wouldOverload(e, last, date)) continue;
+      // heavy plyometrics on back-to-back days are never acceptable, in any block or pass (the day just gets fewer jumps)
+      if (e.pattern === "plyometric" && wouldOverload(e, last, date)) continue;
       let score = scoreCandidate(e, slot, slotIdx, tpl, ctx, last, date, input);
       if (hitsLimit) score -= 30;
       cands.push({ e, score });
@@ -961,6 +973,8 @@ function fillSlots(tpl: TemplateDef, intensity: Intensity, pool: ExerciseInput[]
     // Main lifts stay the same all block (progressive overload needs the same lift week to week); everything
     // else rotates. If the locked lift can't be used this week (a deload, a limitation, recovery spacing) the
     // slot falls back to a normal pick for that week only and the lock is kept.
+    // a core-only slot on a field day that already has its athletic core item stays empty rather than filling with something else
+    if (session === "field" && slot.block !== "warmup" && slot.patterns?.length === 1 && slot.patterns[0] === "core" && dayUsed.has("athcore")) return;
     const lockKey = slot.block === "main" ? `${session}:${tpl.id}:${seen}:${idx}` : null;
     const locked = lockKey ? ctx.locks.get(lockKey) : undefined;
     const pick = (locked ? pickForSlot(slot, idx, tpl, intensity, [locked], dayUsed, ctx, last, date, input, session, true) : null) ?? pickForSlot(slot, idx, tpl, intensity, pool, dayUsed, ctx, last, date, input, session);
@@ -968,6 +982,8 @@ function fillSlots(tpl: TemplateDef, intensity: Intensity, pool: ExerciseInput[]
     if (lockKey && !locked) ctx.locks.set(lockKey, pick.e);
     dayUsed.add(pick.e.id);
     if (pick.e.subPattern) dayUsed.add(`sub:${pick.e.subPattern}`);
+    if (session === "field" && slot.block !== "warmup" && pick.e.pattern === "core") dayUsed.add("athcore");
+    if (slot.block === "core" && pick.e.coreCategory) { dayUsed.add(`cat:${pick.e.coreCategory}`); ctx.used.add(`cat:${pick.e.coreCategory}`); }
     roles.push({ e: pick.e, slot, goEasy: pick.goEasy, session });
     if (slot.block === "warmup") ctx.used.add(`w:${pick.e.id}`);
     else ctx.used.add(pick.e.id);

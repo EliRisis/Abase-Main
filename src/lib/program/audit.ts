@@ -12,7 +12,7 @@ export const MAX_GROUP_RATIO = 3;
 export const MIN_PULL_SHARE = 0.8;
 export const ALL_GROUPS: AuditGroup[] = ["anatomy", "coverage", "warmup", "core", "court", "field"];
 /** Raise as steps land. */
-export const ACTIVE_GROUPS: AuditGroup[] = ["anatomy", "coverage", "warmup"];
+export const ACTIVE_GROUPS: AuditGroup[] = ["anatomy", "coverage", "warmup", "core"];
 
 // ------------------------------------------------------------------ the fixture
 export interface FixtureContent {

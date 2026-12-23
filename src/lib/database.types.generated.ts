@@ -219,6 +219,7 @@ export type Database = {
       }
       exercises: {
         Row: {
+          core_category: string 
           warmup_role: string 
           sub_pattern: string 
           exercise_tier: string 
@@ -251,6 +252,7 @@ export type Database = {
           video_url: string | null
         }
         Insert: {
+          core_category?: string 
           warmup_role?: string 
           sub_pattern?: string 
           exercise_tier?: string 
@@ -283,6 +285,7 @@ export type Database = {
           video_url?: string | null
         }
         Update: {
+          core_category?: string 
           warmup_role?: string 
           sub_pattern?: string 
           exercise_tier?: string 

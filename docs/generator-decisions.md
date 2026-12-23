@@ -63,3 +63,12 @@ Newest steps at the bottom. Plan source: `workout-generator-fixes.md`.
 - **Side effect found by the audit.** Secondary slots now prefer secondary-tier lifts over main-tier ones; otherwise a beginner's six-day week used Single-Leg Box Squat twice. Pull share calibrated from 0.85 to 0.8 (one 22 versus 26 set week at six gym days).
 - **Not done yet.** The program and Today screens still list warm-up items flat; grouping them by part is a step 7 UI task (needs `warmup_role` joined into the session query).
 - **Result.** Anatomy, coverage and warm-up groups: 0 violations over 504 programs; 83 tests pass.
+
+## Step 4: core
+
+- **Categories (migration 20261219030000, additive).** New `exercises.core_category`: anti_extension, anti_rotation, anti_lateral, flexion, rotational_power. All 16 core exercises are tagged. Carries count as core: Farmer's Carry is anti-extension (it is bracing), the suitcase and bottoms-up carries are anti-lateral, Turkish Get-Up is anti-rotation. New exercises (five in total, two migrations): Reverse Crunch, Hanging Leg Raise, Dumbbell Plank Row, Band Rotational Chop, Dumbbell Woodchop, so thin equipment lists reach three categories and a dumbbell-only rotational athlete still gets rotational power.
+- **Selection.** A day never repeats a category. A category already trained this week is penalised (22), and rotational positions get a large bonus (40) for rotational power until the week has one. Rotational power is only offered to rotational positions (existing eligibility rule), so a lineman never gets it.
+- **Day size.** Full-body and power days now have two core slots (lower days already had two, upper days one). With two gym days a cycle has two sessions, and three categories need three or four core exercises; the cap stays 1 to 2 per session.
+- **Field and court.** At most one athletic core item (bear crawl, mountain climber, battle ropes, burpee) per day. A core-only slot with nothing left stays empty rather than filling with an unrelated drill. This moved plyometric picks on 6-field-day weeks and exposed heavy plyometrics on back-to-back days; plyometric recovery spacing is now enforced in every pass and block (a day gets fewer jumps rather than a clash). The real fix for field days is step 6.
+- **Data pipeline.** `data.ts` now selects `core_category` and `warmup_role`. Step 3 had missed the latter, which would have left every warm-up flat in production.
+- **Result.** All enforced audit groups (anatomy, coverage, warmup, core): 0 violations over 504 programs; validateProgram clean; 89 tests pass.
