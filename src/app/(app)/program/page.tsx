@@ -100,7 +100,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
   // the current cycle of each track and everything after it
   const { data: blockRaw } = await supabase
     .from("user_program_days")
-    .select("*, user_program_day_exercises(*, exercise:exercises(slug, movement_pattern, prescription_mode, description, equipment))")
+    .select("*, user_program_day_exercises(*, exercise:exercises(slug, warmup_role, movement_pattern, prescription_mode, description, equipment))")
     .eq("program_id", program.id)
     .gte("week_number", Math.min(program.gym_cycle, program.field_cycle))
     .order("week_number")
@@ -136,6 +136,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
     unit: r.weight_unit,
     note: r.rx_note,
     pattern: r.exercise?.movement_pattern as ExerciseLine["pattern"],
+    warmupRole: r.exercise?.warmup_role ?? null,
   });
 
   const { data: userPlan } = await supabase.from("user_plans").select("id, plan:plans(name)").eq("user_id", user.id).eq("status", "active").maybeSingle();

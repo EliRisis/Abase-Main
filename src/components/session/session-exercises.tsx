@@ -14,6 +14,19 @@ const BLOCK_LABEL: Record<string, string> = {
   finisher: "Finisher",
 };
 
+/** The parts of a warm-up, in the order they are done. */
+const WARMUP_PART: Record<string, string> = {
+  raise: "Raise",
+  mobilize: "Mobilize",
+  activate: "Activate",
+  potentiate: "Potentiate",
+  dynamic: "Dynamic series",
+  footwork: "Footwork",
+  strides: "Strides",
+};
+const WARMUP_ORDER = ["raise", "dynamic", "mobilize", "footwork", "activate", "potentiate", "strides"];
+const partOf = (l: ExerciseLine) => (l.warmupRole ?? "").split("_")[0];
+
 export interface ExerciseLine {
   id: string;
   name: string;
@@ -25,6 +38,8 @@ export interface ExerciseLine {
   unit: string;
   note: string | null;
   pattern?: MovementPattern | null;
+  /** Warm-up only: which part of the warm-up this is (raise, mobilize_lower, activate_upper, dynamic_skip ...). */
+  warmupRole?: string | null;
   /** e.g. "Last time 185 x 5,5,5: time to go up." */
   loadReason?: string | null;
 }
@@ -39,7 +54,9 @@ export function SessionExercises({ session, lines }: { session: Session; lines: 
   const blocks = ["warmup", "primer", "main", "secondary", "accessory", "core", "finisher"].filter((b) => lines.some((l) => l.block === b));
   return (
     <div className="flex flex-col gap-section">
-      {blocks.map((b) => (
+      {blocks.map((b) => b === "warmup" && lines.some((l) => l.block === "warmup" && WARMUP_PART[partOf(l)]) ? (
+        <WarmupGroups key={b} lines={lines.filter((l) => l.block === "warmup")} />
+      ) : (
         <div key={b}>
           <p className="text-label mb-2 text-muted">{BLOCK_LABEL[b]}</p>
           <ul className={cn("flex flex-col", session === "recovery" ? "divide-y divide-border surface-inset" : "gap-1")}>
@@ -51,6 +68,52 @@ export function SessionExercises({ session, lines }: { session: Session; lines: 
           </ul>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** A warm-up laid out by part (Raise, Mobilize, Activate, Potentiate ...), so it reads as one routine and not a list of eight exercises. */
+function WarmupGroups({ lines }: { lines: ExerciseLine[] }) {
+  const parts = WARMUP_ORDER.filter((p) => lines.some((l) => partOf(l) === p));
+  const other = lines.filter((l) => !WARMUP_PART[partOf(l)]);
+  return (
+    <div>
+      <p className="text-label mb-2 text-muted">Warm-up</p>
+      <div className="flex flex-col gap-2">
+        {parts.map((p) => (
+          <div key={p}>
+            <p className="text-label-sm mb-1 text-primary-text">{WARMUP_PART[p]}</p>
+            <ul className="flex flex-col gap-1">
+              {lines.filter((l) => partOf(l) === p).map((l) => (
+                <li key={l.id}><WarmupRow l={l} /></li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        {other.length > 0 && (
+          <ul className="flex flex-col gap-1">
+            {other.map((l) => (
+              <li key={l.id}><WarmupRow l={l} /></li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** One warm-up item: a name and its short dose, quieter than a working set. */
+function WarmupRow({ l }: { l: ExerciseLine }) {
+  return (
+    <div className="surface-inset flex items-baseline justify-between gap-3 px-3 py-2">
+      <div className="min-w-0">
+        <p className="text-body">{l.name}</p>
+        {l.note && <p className="mt-0.5 text-caption text-muted">{l.note}</p>}
+      </div>
+      <span className="shrink-0 text-body tabular-nums text-muted">
+        {l.sets > 1 ? `${l.sets} × ` : ""}
+        {l.reps}
+      </span>
     </div>
   );
 }
