@@ -194,6 +194,8 @@ interface SlotDef {
   tiers?: string[];
   /** Preferred movement planes, best first (h_push, v_pull ...). Relaxed when nothing fits. */
   planes?: string[];
+  /** Warm-up only: the warmup_role values that may fill the slot (raise, mobilize_lower, activate_upper ...). */
+  warmupRoles?: string[];
 }
 interface TemplateDef {
   id: TemplateId;
@@ -212,7 +214,7 @@ const slotsOf = (tpl: TemplateDef, variant: number): SlotDef[] => (tpl.variants 
 // accessories are never heavy compounds, and a primer is a short explosive move before the heavy work.
 const primerSlot = (patterns: MovementPattern[]): SlotDef => ({ block: "primer", role: "power", patterns, tiers: ["primer"], min: 0 });
 const mainSlot = (patterns: MovementPattern[], planes?: string[], role: Attribute = "strength"): SlotDef => ({ block: "main", role, patterns, planes, tiers: ["main"], min: 0 });
-const secondarySlot = (patterns: MovementPattern[], planes?: string[]): SlotDef => ({ block: "secondary", role: "strength", patterns, planes, tiers: ["main", "secondary"], min: 0 });
+const secondarySlot = (patterns: MovementPattern[], planes?: string[]): SlotDef => ({ block: "secondary", role: "strength", patterns, planes, tiers: ["secondary", "main"], min: 0 });
 const accessorySlot = (patterns: MovementPattern[], planes?: string[], tiers: string[] = ["accessory"]): SlotDef => ({ block: "accessory", role: "strength", patterns, planes, tiers, min: 0 });
 const coreSlot = (patterns: MovementPattern[] = ["core", "carry", "rotational"]): SlotDef => ({ block: "core", role: "strength", patterns, tiers: ["core"], min: 0 });
 
@@ -236,8 +238,22 @@ const trackOfFixed = (f: FixedDay): Track => f.setting ?? TEMPLATE_TRACK[f.templ
  */
 const fitsTrack = (e: ExerciseInput, track: Track): boolean => (e.pattern === "plyometric" ? track === "field" : e.setting === "either" || e.setting === track);
 
-const WARM_MOB: SlotDef = { block: "warmup", role: "mobility", patterns: ["mobility"], min: 6, light: true };
-const WARM_ACT: SlotDef = { block: "warmup", role: "coordination", patterns: ["locomotion", "core"], min: 5, modes: ["drill", "bodyweight", "hold"], light: true };
+// RAMP warm-ups: Raise, Mobilize, Activate, Potentiate (gym); raise, dynamic series, footwork, strides (field and court).
+const warm = (role: Attribute, ...warmupRoles: string[]): SlotDef => ({ block: "warmup", role, warmupRoles, min: 0 });
+const RAISE = warm("conditioning", "raise");
+const GYM_WARM_LOWER = [RAISE, warm("mobility", "mobilize_lower"), warm("mobility", "mobilize_full"), warm("coordination", "activate_lower"), warm("coordination", "activate_lower"), warm("power", "potentiate_lower")];
+const GYM_WARM_UPPER = [RAISE, warm("mobility", "mobilize_upper"), warm("mobility", "mobilize_full"), warm("coordination", "activate_upper"), warm("coordination", "activate_upper"), warm("power", "potentiate_upper")];
+const GYM_WARM_FULL = [RAISE, warm("mobility", "mobilize_lower", "mobilize_full"), warm("mobility", "mobilize_upper"), warm("coordination", "activate_lower"), warm("coordination", "activate_upper"), warm("power", "potentiate_lower")];
+const FIELD_WARM = [
+  warm("conditioning", "raise"),
+  warm("coordination", "dynamic_knees", "dynamic_kicks"),
+  warm("coordination", "dynamic_lunge", "dynamic_march", "dynamic_back"),
+  warm("coordination", "dynamic_lateral"),
+  warm("coordination", "dynamic_skip", "dynamic_ankle"),
+  warm("coordination", "footwork_ladder", "footwork_line"),
+  warm("speed", "strides_build"),
+  warm("power", "strides_pogo"),
+];
 
 export const TEMPLATES: Record<TemplateId, TemplateDef> = {
   lower_strength: {
@@ -247,9 +263,9 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
     slots: [],
     variants: [
       // A: squat day
-      [WARM_MOB, WARM_ACT, primerSlot(["hinge"]), mainSlot(["squat"]), secondarySlot(["hinge"]), secondarySlot(["single_leg"]), accessorySlot(["hinge"]), accessorySlot(["single_leg"]), coreSlot(["core"]), coreSlot()],
+      [...GYM_WARM_LOWER, primerSlot(["hinge"]), mainSlot(["squat"]), secondarySlot(["hinge"]), secondarySlot(["single_leg"]), accessorySlot(["hinge"]), accessorySlot(["single_leg"]), coreSlot(["core"]), coreSlot()],
       // B: hinge day
-      [WARM_MOB, WARM_ACT, primerSlot(["hinge"]), mainSlot(["hinge"]), secondarySlot(["squat"]), secondarySlot(["single_leg"]), accessorySlot(["squat"]), accessorySlot(["single_leg", "hinge"]), coreSlot(["core"]), coreSlot()],
+      [...GYM_WARM_LOWER, primerSlot(["hinge"]), mainSlot(["hinge"]), secondarySlot(["squat"]), secondarySlot(["single_leg"]), accessorySlot(["squat"]), accessorySlot(["single_leg", "hinge"]), coreSlot(["core"]), coreSlot()],
     ],
   },
   upper_strength: {
@@ -259,9 +275,9 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
     slots: [],
     variants: [
       // A: horizontal press day, pulls outweigh pushes
-      [WARM_MOB, WARM_ACT, mainSlot(["upper_push"], ["h_push"]), secondarySlot(["upper_pull"], ["h_pull"]), secondarySlot(["upper_pull", "upper_push"], ["v_pull", "v_push"]), accessorySlot(["upper_pull"], ["h_pull"]), accessorySlot(["upper_pull", "upper_push"], ["h_pull"]), accessorySlot(["upper_push", "upper_pull"], ["h_push"]), coreSlot(["core", "carry"])],
+      [...GYM_WARM_UPPER, mainSlot(["upper_push"], ["h_push"]), secondarySlot(["upper_pull"], ["h_pull"]), secondarySlot(["upper_pull", "upper_push"], ["v_pull", "v_push"]), accessorySlot(["upper_pull"], ["h_pull"]), accessorySlot(["upper_pull", "upper_push"], ["h_pull"]), accessorySlot(["upper_push", "upper_pull"], ["h_push"]), coreSlot(["core", "carry"])],
       // B: vertical pull day
-      [WARM_MOB, WARM_ACT, mainSlot(["upper_pull"], ["v_pull"]), secondarySlot(["upper_push"], ["v_push"]), secondarySlot(["upper_pull", "upper_push"], ["h_pull", "h_push"]), accessorySlot(["upper_pull"], ["v_pull", "h_pull"], ["accessory", "secondary"]), accessorySlot(["upper_pull", "upper_push"], ["h_pull"]), accessorySlot(["upper_push", "upper_pull"], ["h_push"]), coreSlot(["core", "carry"])],
+      [...GYM_WARM_UPPER, mainSlot(["upper_pull"], ["v_pull"]), secondarySlot(["upper_push"], ["v_push"]), secondarySlot(["upper_pull", "upper_push"], ["h_pull", "h_push"]), accessorySlot(["upper_pull"], ["v_pull", "h_pull"], ["accessory", "secondary"]), accessorySlot(["upper_pull", "upper_push"], ["h_pull"]), accessorySlot(["upper_push", "upper_pull"], ["h_push"]), coreSlot(["core", "carry"])],
     ],
   },
   full_strength: {
@@ -270,9 +286,9 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
     load: { lower: 2, upper: 2, cns: 2.5 },
     slots: [],
     variants: [
-      [WARM_MOB, WARM_ACT, primerSlot(["hinge"]), mainSlot(["squat"]), mainSlot(["upper_push"], ["h_push"]), secondarySlot(["hinge"]), secondarySlot(["upper_pull"], ["h_pull"]), accessorySlot(["hinge"]), accessorySlot(["upper_pull"], ["h_pull"]), coreSlot(["core"])],
-      [WARM_MOB, WARM_ACT, primerSlot(["hinge"]), mainSlot(["hinge"]), mainSlot(["upper_pull"], ["v_pull"]), secondarySlot(["single_leg"]), secondarySlot(["upper_push"], ["v_push"]), accessorySlot(["squat", "single_leg"]), accessorySlot(["upper_pull"], ["v_pull", "h_pull"], ["accessory", "secondary"]), coreSlot(["core", "carry"])],
-      [WARM_MOB, WARM_ACT, primerSlot(["hinge"]), mainSlot(["squat"]), mainSlot(["upper_pull"], ["h_pull"]), secondarySlot(["hinge"]), secondarySlot(["upper_push"], ["h_push"]), accessorySlot(["hinge"]), accessorySlot(["upper_pull"], ["h_pull"]), coreSlot(["core", "carry"])],
+      [...GYM_WARM_FULL, primerSlot(["hinge"]), mainSlot(["squat"]), mainSlot(["upper_push"], ["h_push"]), secondarySlot(["hinge"]), secondarySlot(["upper_pull"], ["h_pull"]), accessorySlot(["hinge"]), accessorySlot(["upper_pull"], ["h_pull"]), coreSlot(["core"])],
+      [...GYM_WARM_FULL, primerSlot(["hinge"]), mainSlot(["hinge"]), mainSlot(["upper_pull"], ["v_pull"]), secondarySlot(["single_leg"]), secondarySlot(["upper_push"], ["v_push"]), accessorySlot(["squat", "single_leg"]), accessorySlot(["upper_pull"], ["v_pull", "h_pull"], ["accessory", "secondary"]), coreSlot(["core", "carry"])],
+      [...GYM_WARM_FULL, primerSlot(["hinge"]), mainSlot(["squat"]), mainSlot(["upper_pull"], ["h_pull"]), secondarySlot(["hinge"]), secondarySlot(["upper_push"], ["h_push"]), accessorySlot(["hinge"]), accessorySlot(["upper_pull"], ["h_pull"]), coreSlot(["core", "carry"])],
     ],
   },
   gym_power: {
@@ -281,8 +297,8 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
     load: { lower: 2.5, upper: 1, cns: 3 },
     slots: [],
     variants: [
-      [WARM_MOB, WARM_ACT, primerSlot(["hinge"]), primerSlot(["upper_push", "core", "hinge"]), mainSlot(["hinge"], undefined, "power"), secondarySlot(["squat"]), secondarySlot(["upper_pull"], ["h_pull", "v_pull"]), accessorySlot(["single_leg"]), accessorySlot(["upper_pull", "upper_push"]), coreSlot(["core", "rotational"])],
-      [WARM_MOB, WARM_ACT, primerSlot(["hinge"]), primerSlot(["upper_push", "core", "hinge"]), mainSlot(["squat"], undefined, "power"), secondarySlot(["single_leg"]), secondarySlot(["upper_pull"], ["h_pull"]), accessorySlot(["hinge"]), accessorySlot(["upper_pull", "upper_push"]), coreSlot(["core", "rotational"])],
+      [...GYM_WARM_FULL, primerSlot(["hinge"]), primerSlot(["upper_push", "core", "hinge"]), mainSlot(["hinge"], undefined, "power"), secondarySlot(["squat"]), secondarySlot(["upper_pull"], ["h_pull", "v_pull"]), accessorySlot(["single_leg"]), accessorySlot(["upper_pull", "upper_push"]), coreSlot(["core", "rotational"])],
+      [...GYM_WARM_FULL, primerSlot(["hinge"]), primerSlot(["upper_push", "core", "hinge"]), mainSlot(["squat"], undefined, "power"), secondarySlot(["single_leg"]), secondarySlot(["upper_pull"], ["h_pull"]), accessorySlot(["hinge"]), accessorySlot(["upper_pull", "upper_push"]), coreSlot(["core", "rotational"])],
     ],
   },
   power: {
@@ -290,7 +306,7 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
     contrib: { power: 0.6, speed: 0.2, strength: 0.1, coordination: 0.1 },
     load: { lower: 2.5, upper: 1, cns: 3 },
     slots: [
-      WARM_MOB, WARM_ACT,
+      ...FIELD_WARM,
       { block: "main", role: "power", patterns: ["plyometric"], min: 7 },
       { block: "secondary", role: "power", patterns: ["plyometric"], min: 5 },
       { block: "secondary", role: "power", patterns: ["locomotion", "rotational", "core"], min: 5 },
@@ -303,7 +319,7 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
     contrib: { speed: 0.65, power: 0.15, coordination: 0.1, agility: 0.1 },
     load: { lower: 3, upper: 0, cns: 3 },
     slots: [
-      WARM_MOB, WARM_ACT,
+      ...FIELD_WARM,
       { block: "main", role: "speed", patterns: ["locomotion"], min: 7 },
       { block: "main", role: "speed", patterns: ["locomotion"], min: 6 },
       { block: "secondary", role: "power", patterns: ["plyometric"], min: 6 },
@@ -316,7 +332,7 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
     contrib: { agility: 0.55, coordination: 0.3, speed: 0.1, conditioning: 0.05 },
     load: { lower: 2.5, upper: 0, cns: 2.5 },
     slots: [
-      WARM_MOB, WARM_ACT,
+      ...FIELD_WARM,
       { block: "main", role: "agility", patterns: ["locomotion"], min: 7 },
       { block: "main", role: "agility", patterns: ["locomotion"], min: 6 },
       { block: "secondary", role: "coordination", patterns: ["locomotion", "plyometric"], min: 7 },
@@ -330,7 +346,7 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
     contrib: { coordination: 0.6, agility: 0.15, power: 0.15, mobility: 0.1 },
     load: { lower: 1, upper: 1, cns: 1.5 },
     slots: [
-      WARM_MOB, WARM_ACT,
+      ...FIELD_WARM,
       { block: "main", role: "coordination", patterns: ["locomotion", "plyometric", "core"], min: 7 },
       { block: "main", role: "coordination", min: 6 },
       { block: "secondary", role: "power", patterns: ["rotational", "plyometric", "core"], min: 5 },
@@ -344,7 +360,7 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
     contrib: { conditioning: 0.8, speed: 0.1, agility: 0.05, strength: 0.05 },
     load: { lower: 2, upper: 0.5, cns: 1 },
     slots: [
-      WARM_MOB, WARM_ACT,
+      ...FIELD_WARM,
       { block: "main", role: "conditioning", patterns: ["locomotion", "plyometric", "core"], min: 7 },
       { block: "main", role: "conditioning", min: 7 },
       { block: "secondary", role: "conditioning", min: 6 },
@@ -846,6 +862,8 @@ function pickForSlot(
       if (dayUsed.has(e.id)) continue;
       if (e.subPattern && dayUsed.has(`sub:${e.subPattern}`)) continue;
       if (!fitsTrack(e, session)) continue;
+      // warm-up drills (ladders, skips, strides, activation) belong to the warm-up; only mobility doubles as recovery work
+      if (isWarm ? !(e.warmupRole && (!slot.warmupRoles || slot.warmupRoles.includes(e.warmupRole))) && !!slot.warmupRoles : e.tier === "warmup" && !e.warmupRole?.startsWith("mobilize")) continue;
       if (slot.tiers && !(e.tier && tiersFor(slot, pass.patterns).includes(e.tier))) continue;
       // a second heavy axial lift (back squat, deadlift) is never a complement to the main lift of the day
       if (slot.block === "secondary" && e.tier === "main" && e.attrs.strength >= 8 && (e.subPattern === "squat_bilateral" || e.subPattern === "hinge_deadlift")) continue;
@@ -1374,6 +1392,12 @@ function finalizeDay(args: {
     };
   });
   let exercises = build(roles);
+  const addRamp = (list: AssembledExercise[]) => {
+    // the first loaded main lift of a gym day is reached by ramping up, not by starting at working weight
+    const main = list.find((x) => x.block === "main");
+    if (args.track === "weight_room" && main && main.mode === "loaded" && !main.rxNote?.includes("Ramp up")) main.rxNote = [main.rxNote, "Ramp up: 2 lighter sets first (about 50% then 70% of your working weight)"].filter(Boolean).join(" · ");
+  };
+  addRamp(exercises);
   const limit = input.sessionMinutes;
   if (limit) {
     // fit the athlete's session length: finisher first, then the primer, an accessory, a core move, secondary work, extra warm-ups.
@@ -1382,11 +1406,20 @@ function finalizeDay(args: {
     const minutes = () => estimateMinutes(exercises.map((x) => ({ mode: x.mode, sets: x.sets, reps: x.reps })));
     for (const block of dropOrder) {
       while (minutes() > limit) {
-        const same = roles.map((r, i) => ({ r, i })).filter(({ r }) => r.slot.block === block);
-        if (same.length === 0 || (block === "warmup" && same.length <= 1)) break;
+        let same = roles.map((r, i) => ({ r, i })).filter(({ r }) => r.slot.block === block);
+        if (block === "warmup") {
+          // never below one of each part (raise, a mobilizer or dynamic drill, an activator or footwork drill, potentiation or strides)
+          const kept = new Set<string>();
+          const part = (r: (typeof roles)[number]) => (r.e.warmupRole ?? "").split("_")[0] || "x";
+          const essential = new Set<number>();
+          same.forEach(({ r, i }) => { const k = part(r); if (!kept.has(k)) { kept.add(k); essential.add(i); } });
+          same = same.filter(({ i }) => !essential.has(i));
+        }
+        if (same.length === 0) break;
         const drop = same[same.length - 1].i;
         roles = roles.filter((_, i) => i !== drop);
         exercises = build(roles);
+        addRamp(exercises);
       }
     }
   }

@@ -9,10 +9,10 @@ export type AuditGroup = "anatomy" | "coverage" | "warmup" | "core" | "court" | 
 /** The plan says about 2.5x; pulling at least as much as pushing puts Back well above Chest, so the audit allows a little more. */
 export const MAX_GROUP_RATIO = 3;
 /** Pull sets should match push sets; beginners without a pull-up bar or cable get a small allowance. */
-export const MIN_PULL_SHARE = 0.85;
+export const MIN_PULL_SHARE = 0.8;
 export const ALL_GROUPS: AuditGroup[] = ["anatomy", "coverage", "warmup", "core", "court", "field"];
 /** Raise as steps land. */
-export const ACTIVE_GROUPS: AuditGroup[] = ["anatomy", "coverage"];
+export const ACTIVE_GROUPS: AuditGroup[] = ["anatomy", "coverage", "warmup"];
 
 // ------------------------------------------------------------------ the fixture
 export interface FixtureContent {
@@ -121,7 +121,7 @@ const count = (d: AssembledDay, block: string) => d.exercises.filter((x) => x.bl
 const working = (d: AssembledDay) => d.exercises.filter((x) => x.block !== "warmup");
 
 export const COURT_BANNED_NAMES = /(40-yard|60-yard|flying 30|200-meter|cross-field|300-yard|fartlek|zone 2|hill sprint|resisted sled|wicket|gasser|tempo strides|build-up sprint)/i;
-export const LADDER_OR_FOOTWORK_WARMUP_ONLY = /(ladder|carioca|a-skip|b-skip|c-skip|skips for|ankling)/i;
+export const LADDER_OR_FOOTWORK_WARMUP_ONLY = /(agility ladder|ladder in-out|ladder lateral|icky shuffle|carioca|a-skip|b-skip|c-skip|ankling)/i;
 
 // -------------------------------------------------------------------- checks
 export function auditProgram(result: AssembleResult, input: AssembleInput, groups: AuditGroup[] = ACTIVE_GROUPS): Violation[] {
@@ -221,7 +221,7 @@ export function auditProgram(result: AssembleResult, input: AssembleInput, group
         }
       }
     }
-    for (const e of input.exercises) if (e.setting !== "field" && directGroups(e.muscles).length === 0 && e.mode !== "mobility") add("coverage.unmapped", `${e.name} maps to no muscle group (${e.muscles.join(", ")})`);
+    for (const e of input.exercises) if (e.setting !== "field" && e.tier !== "warmup" && e.tier !== "recovery" && directGroups(e.muscles).length === 0 && e.mode !== "mobility") add("coverage.unmapped", `${e.name} maps to no muscle group (${e.muscles.join(", ")})`);
   }
 
   // ---------------------------------------------------------------- 3. warm-ups

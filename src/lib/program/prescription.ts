@@ -172,12 +172,28 @@ function blockAdjust(base: Base, mode: PrescriptionMode, role: Attribute, block:
   return base;
 }
 
+/** Warm-up items are not scaled by volume: a fixed, short dose by the part they play. */
+function warmupRx(role: string, name: string): Rx {
+  const per = /walk|clamshell|open book|skip|lunge|reach|switch|rockback|CARs/i.test(name) ? " / side" : "";
+  const part = role.split("_")[0];
+  const rx = (sets: number, reps: string, rest: number | null, note: string): Rx => ({ sets, reps, restSeconds: rest, loadPct: null, note });
+  if (part === "raise") return rx(1, /rope/i.test(name) ? "3 min" : "4 min", null, "Easy pace, build to a light sweat");
+  if (part === "mobilize") return rx(1, /inchworm/i.test(name) ? "6" : /band/i.test(name) ? "10" : `8${per || " / side"}`, null, "Smooth range, never force it");
+  if (part === "activate") return rx(1, `12${per}`, null, "Feel the target muscle working; stop short of fatigue");
+  if (part === "potentiate") return rx(2, "3", 30, "Fast and crisp, stopping far short of effort");
+  if (part === "dynamic") return rx(1, /march/i.test(name) ? "10 / side" : "20 yd", null, "Tall posture, relaxed and rhythmic");
+  if (part === "footwork") return /ladder/i.test(name) ? rx(1, "2 passes", null, "Quick light feet, eyes up") : rx(2, "10 s", 15, "Quick light feet, eyes up");
+  if (part === "strides") return /pogo/i.test(name) ? rx(2, "10", 15, "Stiff ankles, minimal ground time") : rx(2, "20 yd", 30, "Build from 70% to 90% of top speed, then walk back");
+  return rx(1, "8", null, "Easy");
+}
+
 export function prescribe(
-  exercise: { mode: PrescriptionMode; name: string },
+  exercise: { mode: PrescriptionMode; name: string; warmupRole?: string | null },
   role: Attribute,
   ctx: RxContext,
   override?: RolePrescription | null,
 ): Rx {
+  if (ctx.block === "warmup" && exercise.warmupRole) return warmupRx(exercise.warmupRole, exercise.name);
   const table = BASE_HIGH[exercise.mode];
   let base: Base = table[role] ?? table._;
   const moderate = ctx.intensity !== "high";
