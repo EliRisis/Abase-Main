@@ -26,7 +26,7 @@ export async function loadContent(supabase: Client): Promise<Content> {
     supabase
       .from("exercises")
       .select(
-        "id, name, slug, attr_speed, attr_strength, attr_power, attr_agility, attr_coordination, attr_conditioning, attr_mobility, movement_pattern, prescription_mode, loaded_areas, required_equipment, min_level, setting, muscle_groups, exercise_tier, sub_pattern, core_category, warmup_role, surfaces, exercise_positions(position_id), exercise_role_prescriptions(role, sets, reps, load_pct, tempo)",
+        "id, name, slug, attr_speed, attr_strength, attr_power, attr_agility, attr_coordination, attr_conditioning, attr_mobility, movement_pattern, prescription_mode, loaded_areas, required_equipment, min_level, setting, muscle_groups, exercise_tier, sub_pattern, core_category, warmup_role, surfaces, contacts_per_rep, exercise_positions(position_id), exercise_role_prescriptions(role, sets, reps, load_pct, tempo)",
       )
       .order("name"),
     supabase.from("phase_attribute_modifiers").select("phase, attribute, modifier"),
@@ -58,6 +58,7 @@ export async function loadContent(supabase: Client): Promise<Content> {
       coreCategory: row.core_category,
       warmupRole: row.warmup_role,
       surfaces: row.surfaces ?? ["court", "field"],
+      contactsPerRep: Number(row.contacts_per_rep ?? 1),
     };
   });
 

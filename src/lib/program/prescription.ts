@@ -127,7 +127,7 @@ const MODERATE_OVERRIDE: Partial<Record<PrescriptionMode, Partial<Record<Attribu
 };
 
 /** Drills run as a set course: one run through is the rep, whatever its length. */
-const COURSE_DRILL = /(full-court|half-court|court tempo|court width|court repeat|baseline shuttle|home-to-first|base-path|round-the-bases|ladder|shuffle|footwork|shuttle|gasser|reaction|mirror|closeout|cone|\b(t|w|y|l|box|drop-step|pocket slide|5-0-5)[- ]drill\b|5-0-5|figure-8|zig-zag|court line)/i;
+const COURSE_DRILL = /(\bdrill\b|footwork|route run|burst|full-court|half-court|court tempo|court width|court repeat|baseline shuttle|home-to-first|base-path|round-the-bases|ladder|shuffle|footwork|shuttle|gasser|reaction|mirror|closeout|cone|\b(t|w|y|l|box|drop-step|pocket slide|5-0-5)[- ]drill\b|5-0-5|figure-8|zig-zag|court line)/i;
 
 /** The distance a drill is named for, "1 rep" for a course, or null to keep the general rule. */
 export function drillDistance(name: string): string | null {
@@ -188,7 +188,7 @@ function warmupRx(role: string, name: string): Rx {
 }
 
 export function prescribe(
-  exercise: { mode: PrescriptionMode; name: string; warmupRole?: string | null },
+  exercise: { mode: PrescriptionMode; name: string; warmupRole?: string | null; tier?: string | null },
   role: Attribute,
   ctx: RxContext,
   override?: RolePrescription | null,
@@ -215,8 +215,11 @@ export function prescribe(
   if (ctx.goEasy && loadPct) loadPct = Math.max(30, loadPct - 15);
   if (ctx.intensity === "low" && exercise.mode !== "mobility" && exercise.mode !== "steady") sets = Math.min(sets, 2);
   // only the general "N yd" defaults are replaced; an admin override or a timed prescription stands
-  const reps = !override && exercise.mode === "drill" && / yd$/.test(base.reps) ? (drillDistance(exercise.name) ?? base.reps) : base.reps;
+  // a position drill is a run through a set course: one rep, whatever its length
+  const reps = !override && exercise.mode === "drill" && / yd$/.test(base.reps) ? (drillDistance(exercise.name) ?? (exercise.tier === "skill" ? "1 rep" : base.reps)) : base.reps;
   if (parseInt(reps, 10) >= 300) sets = Math.min(sets, 3);
+  // a steady run is one continuous effort
+  if (exercise.mode === "steady") sets = 1;
 
   const parts: string[] = [];
   parts.push(base.cue ?? CUE[role]);

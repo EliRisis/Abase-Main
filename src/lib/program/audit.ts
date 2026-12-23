@@ -12,7 +12,7 @@ export const MAX_GROUP_RATIO = 3;
 export const MIN_PULL_SHARE = 0.8;
 export const ALL_GROUPS: AuditGroup[] = ["anatomy", "coverage", "warmup", "core", "court", "field"];
 /** Raise as steps land. */
-export const ACTIVE_GROUPS: AuditGroup[] = ["anatomy", "coverage", "warmup", "core", "court"];
+export const ACTIVE_GROUPS: AuditGroup[] = ["anatomy", "coverage", "warmup", "core", "court", "field"];
 
 // ------------------------------------------------------------------ the fixture
 export interface FixtureContent {
@@ -317,7 +317,7 @@ export function auditProgram(result: AssembleResult, input: AssembleInput, group
         if (contacts > cap) add("field.contacts", `${where(d)}: ${contacts} ground contacts`);
         if (!timed && tiers.filter((t) => t === "skill").length < 1) add("field.position-skill", `${where(d)}: no position-specific drill`);
       }
-      if (days.length >= 3 && !days.every((d) => d.template === "recovery")) {
+      if (days.length >= 3 && !days.every((d) => isLow(d))) {
         for (const q of ["speed", "agility", "plyo", "skill", "conditioning"]) if (!qualities.has(q)) add("field.quality", `cycle ${w}: no ${q} work`);
       }
     }

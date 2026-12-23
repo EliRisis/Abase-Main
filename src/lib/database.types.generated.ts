@@ -219,6 +219,7 @@ export type Database = {
       }
       exercises: {
         Row: {
+          contacts_per_rep: number
           surfaces: string[]
           core_category: string 
           warmup_role: string 
@@ -253,6 +254,7 @@ export type Database = {
           video_url: string | null
         }
         Insert: {
+          contacts_per_rep?: number
           surfaces?: string[]
           core_category?: string 
           warmup_role?: string 
@@ -287,6 +289,7 @@ export type Database = {
           video_url?: string | null
         }
         Update: {
+          contacts_per_rep?: number
           surfaces?: string[]
           core_category?: string 
           warmup_role?: string 
