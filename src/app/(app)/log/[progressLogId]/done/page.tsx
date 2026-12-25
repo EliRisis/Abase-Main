@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { assignModuleSessions, groupSessions, sessionsDoneFor, type Session } from "@/lib/program/sessions";
 import { loadUserSurface, sessionLabel, sessionShort } from "@/lib/program/surface";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { sessionTitle } from "@/lib/program/schedule";
 import type { TrainingSetting } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
@@ -31,9 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ progressL
 export default async function SessionDonePage({ params }: { params: Promise<{ progressLogId: string }> }) {
   const { progressLogId } = await params;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getAuthUser();
   if (!user) redirect("/login");
   const surface = await loadUserSurface(supabase, user.id);
   const SESSION_LABEL = sessionLabel(surface);
