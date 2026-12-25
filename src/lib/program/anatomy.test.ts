@@ -9,14 +9,14 @@ const content = JSON.parse(readFileSync(new URL("./__fixtures__/content.json", i
 const byId = new Map(content.exercises.map((e) => [e.id, e]));
 const gymDays = (r: ReturnType<typeof assembleProgram>) => r.days.filter((d) => d.setting === "weight_room" && d.intensity !== "low");
 
-test("a gym session is a recipe, not a pile: 6 to 9 working exercises with one main lift", () => {
+test("a gym session is a recipe, not a pile: 6 to 10 working exercises with one main lift, or two on a full-body day", () => {
   const input = makeInput(content, { position: "Linebacker", phase: "off_season", level: "intermediate", gym: 4, field: 3, weeks: 4 });
   for (const d of gymDays(assembleProgram(input))) {
     const n = (b: string) => d.exercises.filter((x) => x.block === b).length;
-    const working = d.exercises.filter((x) => x.block !== "warmup").length;
-    assert.ok(working >= 6 && working <= 9, `${d.template}: ${working} working exercises`);
+    const working = d.exercises.filter((x) => x.block !== "warmup" && x.block !== "primer").length;
+    assert.ok(working >= 6 && working <= 10, `${d.template}: ${working} working exercises`);
     assert.equal(n("main"), d.template === "full_strength" ? 2 : 1, `${d.template} main lifts`);
-    assert.ok(n("secondary") === 2 && n("core") >= 1 && n("core") <= 2, `${d.template} blocks`);
+    assert.ok(n("secondary") >= 1 && n("secondary") <= 3 && n("core") >= 1 && n("core") <= 2, `${d.template} blocks`);
   }
 });
 
@@ -36,7 +36,10 @@ test("accessories are never heavy compounds and never past three sets", () => {
   for (const c of matrix(content).slice(0, 60)) {
     for (const d of gymDays(assembleProgram(c.input))) {
       for (const x of d.exercises.filter((y) => y.block === "accessory")) {
-        assert.ok(["accessory", "secondary"].includes(byId.get(x.exerciseId)!.tier ?? ""), `${c.label}: ${x.name} (${byId.get(x.exerciseId)!.tier}) as accessory`);
+        const e = byId.get(x.exerciseId)!;
+        // the Copenhagen plank is a core exercise by library tag, but here it is the inner-thigh accessory
+        assert.ok(["accessory", "secondary"].includes(e.tier ?? "") || e.slug === "copenhagen-plank", `${c.label}: ${x.name} (${e.tier}) as accessory`);
+        assert.ok(!(e.mode === "loaded" && e.attrs.strength >= 7), `${c.label}: ${x.name} is a heavy lift`);
         assert.ok(x.sets <= 3, `${c.label}: ${x.name} ${x.sets} sets`);
       }
     }

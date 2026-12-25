@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { notFound, redirect } from "next/navigation";
 import { SessionIcon } from "@/components/session/session-ui";
+import { TrainsLine } from "@/components/session/session-exercises";
 import { CompleteAllButton } from "@/components/workout/complete-all-button";
 import { ExerciseLogger, type LoggerSet } from "@/components/workout/exercise-logger";
 import { FieldLogger } from "@/components/workout/field-logger";
@@ -36,8 +37,9 @@ type ProgressLogWithWorkout = Tables<"progress_logs"> & {
   workout: Pick<Tables<"workouts">, "id" | "name" | "description" | "estimated_minutes" | "why_note"> | null;
   day: Pick<Tables<"user_program_days">, "id" | "title" | "why_note" | "est_minutes" | "note"> | null;
 };
-type ExerciseMeta = { id: string; name: string; prescription_mode: PrescriptionMode; setting: TrainingSetting } | null;
+type ExerciseMeta = { id: string; name: string; prescription_mode: PrescriptionMode; setting: TrainingSetting; slug: string; sub_pattern: string | null; muscle_groups: string[] } | null;
 type SetLog = Tables<"exercise_logs">;
+const whatOf = (e: ExerciseMeta) => ({ slug: e?.slug ?? null, subPattern: e?.sub_pattern ?? null, muscles: e?.muscle_groups ?? [] });
 
 interface Card {
   key: string;
@@ -51,6 +53,7 @@ interface Card {
   unit: string;
   mode: PrescriptionMode | null;
   session: Session;
+  what: { slug: string | null; subPattern: string | null; muscles: string[] };
   /** warmup / primer / main / secondary / accessory / core / finisher; null for module workouts, which have no blocks. */
   block: string | null;
   logs: SetLog[];
@@ -96,7 +99,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
   if (isProgramSession) {
     const { data: rows } = await supabase
       .from("user_program_day_exercises")
-      .select("*, exercise:exercises(id, name, prescription_mode, setting)")
+      .select("*, exercise:exercises(id, name, prescription_mode, setting, slug, sub_pattern, muscle_groups)")
       .eq("program_day_id", progressLog.day!.id)
       .order("order_index");
     cards = (rows ?? []).map((r) => ({
@@ -111,13 +114,14 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
       unit: r.weight_unit,
       mode: (r.exercise as unknown as ExerciseMeta)?.prescription_mode ?? null,
       session: logSession ?? (r.setting === "field" ? "field" : r.setting === "recovery" ? "recovery" : "weight_room"),
+      what: whatOf(r.exercise as unknown as ExerciseMeta),
       block: r.block ?? null,
       logs: logs.filter((l) => l.program_day_exercise_id === r.id).sort((a, b) => a.set_number - b.set_number),
     }));
   } else {
     const { data: workoutExercises } = await supabase
       .from("workout_exercises")
-      .select("*, exercise:exercises(id, name, prescription_mode, setting)")
+      .select("*, exercise:exercises(id, name, prescription_mode, setting, slug, sub_pattern, muscle_groups)")
       .eq("workout_id", progressLog.workout!.id)
       .order("order_index");
     cards = (workoutExercises ?? []).map((we) => {
@@ -136,6 +140,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
         unit: own[0]?.weight_unit ?? "lb",
         mode: ex?.prescription_mode ?? null,
         session: sessionOf(ex),
+        what: whatOf(ex),
         block: null,
         logs: own,
       };
@@ -186,6 +191,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
           <div className="min-w-0">
             <p className="text-label text-primary-text">{SESSION_LABEL[session]}</p>
             <h1 className="text-title mt-1">{title}</h1>
+            <TrainsLine rows={cards.map((c) => ({ block: c.block ?? "main", ...c.what }))} className="mt-1" />
             <span className="mt-2 inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">
               {minutes && (
                 <span className="inline-flex items-center gap-1">

@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { assembleProgram } from "./assembler";
+import { isArmor } from "./muscles";
 import { auditProgram, makeInput, type FixtureContent } from "./audit";
 
 const content = JSON.parse(readFileSync(new URL("./__fixtures__/content.json", import.meta.url), "utf8")) as FixtureContent;
 const byId = new Map(content.exercises.map((e) => [e.id, e]));
 const build = (extra: Record<string, unknown> = {}, equipment = "full") =>
   makeInput(content, { position: "Linebacker", phase: "off_season", level: "intermediate", equipment, gym: 4, field: 4, weeks: 2, ...extra });
-const parts = (day: { exercises: { block: string; exerciseId: string }[] }) => day.exercises.filter((x) => x.block === "warmup").map((x) => (byId.get(x.exerciseId)!.warmupRole ?? "").split("_")[0]);
+const parts = (day: { exercises: { block: string; exerciseId: string }[] }) => day.exercises.filter((x) => x.block === "warmup" && !isArmor(byId.get(x.exerciseId)!)).map((x) => (byId.get(x.exerciseId)!.warmupRole ?? "").split("_")[0]);
 
 test("a gym warm-up is raise, mobilize, activate, potentiate in that order", () => {
   const result = assembleProgram(build());
@@ -28,7 +29,7 @@ test("a field warm-up has a raise, dynamic series, footwork and strides, and no 
     assert.ok(p.length >= 6 && p.length <= 10, `${d.title}: ${p.length} items`);
   }
   for (const d of result.days)
-    for (const x of d.exercises.filter((y) => y.block === "warmup")) {
+    for (const x of d.exercises.filter((y) => y.block === "warmup" && !isArmor(byId.get(y.exerciseId)!))) {
       const e = byId.get(x.exerciseId)!;
       assert.notEqual(e.pattern, "core", x.name);
       assert.notEqual(e.mode, "hold", x.name);

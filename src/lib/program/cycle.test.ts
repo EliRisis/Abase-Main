@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { canDo, DEFAULT_EQUIPMENT, EQUIPMENT_KEYS, parseRequirements } from "../equipment";
-import { assembleProgram, validateProgram, type AssembleInput } from "./assembler";
-import { focusLabel, groupVolume } from "./focus";
+import { assembleProgram, validateProgram, type AssembleInput, type ExerciseInput } from "./assembler";
+import { BALANCED, muscleVolume } from "./coverage";
+import { focusLabel } from "./focus";
 import { drillDistance, prescribe } from "./prescription";
 import { isBehind, isDue, nextPointer } from "./schedule";
 
 const content = JSON.parse(readFileSync(new URL("./__fixtures__/content.json", import.meta.url), "utf8"));
-const byId = new Map<string, { muscles: string[] }>(content.exercises.map((e: { id: string; muscles: string[] }) => [e.id, e]));
+const byId = new Map<string, ExerciseInput>(content.exercises.map((e: ExerciseInput) => [e.id, e]));
 
 const input = (over: Partial<AssembleInput>): AssembleInput => ({
   positionId: content.position.id,
@@ -69,11 +70,10 @@ for (const gym of [2, 3, 4, 5, 6]) {
   test(`${gym} gym days: muscle groups stay in proportion over a cycle`, () => {
     const result = assembleProgram(input({ days: { weight_room: gym, field: 3 } }));
     const days = result.days.filter((d) => d.weekNumber === 1 && d.setting === "weight_room" && d.intensity !== "low");
-    const volume = groupVolume(days.flatMap((d) => d.exercises.filter((x) => x.block !== "warmup").map((x) => ({ muscles: byId.get(x.exerciseId)!.muscles, sets: x.sets }))));
-    // no big group gets more than 2.5x another (the old 70-130% band assumed every session was padded to 11 exercises)
-    const major = ["Back", "Chest", "Shoulders", "Quads", "Hamstrings", "Glutes"] as const;
-    const vals = major.map((g) => volume[g]);
-    assert.ok(Math.min(...vals) > 0 && Math.max(...vals) / Math.min(...vals) <= 2.5, major.map((g) => `${g} ${volume[g]}`).join(", "));
+    const { total } = muscleVolume(days.map((d) => ({ region: "full", rows: d.exercises.map((x) => ({ e: byId.get(x.exerciseId)!, block: x.block, sets: x.sets, reps: x.reps })) })));
+    // no big muscle gets more than 2.5x another
+    const vals = BALANCED.map((m) => total[m]);
+    assert.ok(Math.min(...vals) > 0 && Math.max(...vals) / Math.min(...vals) <= 2.5, BALANCED.map((m) => `${m} ${total[m]}`).join(", "));
   });
 }
 

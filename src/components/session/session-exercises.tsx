@@ -1,5 +1,6 @@
 import { Clock } from "@/components/icons";
 import { clock, fieldSpec, type Session } from "@/lib/program/sessions";
+import { isArmor, sessionMuscles } from "@/lib/program/muscles";
 import { PATTERN_LABEL } from "@/lib/training";
 import { cn } from "@/lib/utils";
 import type { MovementPattern } from "@/lib/database.types";
@@ -40,8 +41,30 @@ export interface ExerciseLine {
   pattern?: MovementPattern | null;
   /** Warm-up only: which part of the warm-up this is (raise, mobilize_lower, activate_upper, dynamic_skip ...). */
   warmupRole?: string | null;
+  /** For the "Trains" line and the Armor group: what the exercise is. */
+  slug?: string | null;
+  subPattern?: string | null;
+  muscles?: string[] | null;
   /** e.g. "Last time 185 x 5,5,5: time to go up." */
   loadReason?: string | null;
+}
+
+/** Everything a session trains, worked out from its exercises: the line under the title. */
+export function TrainsLine({ rows, className }: { rows: { block: string; slug?: string | null; subPattern?: string | null; muscles?: string[] | null }[]; className?: string }) {
+  const { trains, helps } = sessionMuscles(rows);
+  if (trains.length === 0) return null;
+  return (
+    <span className={cn("block text-caption text-muted", className)}>
+      <span className="block">
+        <span className="font-semibold text-foreground">Trains:</span> {trains.join(", ")}
+      </span>
+      {helps.length > 0 && (
+        <span className="mt-0.5 block">
+          <span className="font-semibold">Also works:</span> {helps.join(", ")}
+        </span>
+      )}
+    </span>
+  );
 }
 
 /**
@@ -91,11 +114,14 @@ function WarmupGroups({ lines }: { lines: ExerciseLine[] }) {
           </div>
         ))}
         {other.length > 0 && (
-          <ul className="flex flex-col gap-1">
-            {other.map((l) => (
-              <li key={l.id}><WarmupRow l={l} /></li>
-            ))}
-          </ul>
+          <div>
+            {other.every((l) => isArmor(l)) && <p className="text-label-sm mb-1 text-primary-text">Armor (small muscles)</p>}
+            <ul className="flex flex-col gap-1">
+              {other.map((l) => (
+                <li key={l.id}><WarmupRow l={l} /></li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
     </div>

@@ -14,7 +14,8 @@ const SPLITS: Record<number, string[]> = {
   3: ["full_strength", "full_strength", "full_strength"],
   4: ["lower_strength", "upper_strength", "lower_strength", "upper_strength"],
   5: ["gym_power", "lower_strength", "lower_strength", "upper_strength", "upper_strength"],
-  6: ["full_strength", "gym_power", "lower_strength", "lower_strength", "upper_strength", "upper_strength"],
+  // legs, push, pull, twice
+  6: ["lower_strength", "lower_strength", "upper_strength", "upper_strength", "upper_strength", "upper_strength"],
 };
 
 for (const [days, expected] of Object.entries(SPLITS)) {
@@ -38,10 +39,13 @@ test("the same split holds for every equipment profile", () => {
   }
 });
 
-test("a power focus swaps one day for a power day", () => {
-  const input = { ...makeInput(content, { position: "Linebacker", phase: "off_season", level: "intermediate", gym: 4, field: 3, weeks: 1 }), emphasis: ["power" as const] };
-  const templates = assembleProgram(input).days.filter((d) => d.setting === "weight_room").map((d) => d.template);
-  assert.equal(templates.filter((t) => t === "gym_power").length, 1);
+test("a power focus adds explosive work and never takes a training day away", () => {
+  const plain = makeInput(content, { position: "Linebacker", phase: "off_season", level: "intermediate", gym: 4, field: 3, weeks: 1 });
+  const gym = (input: typeof plain) => assembleProgram(input).days.filter((d) => d.setting === "weight_room");
+  const primers = (days: ReturnType<typeof gym>) => days.flatMap((d) => d.exercises).filter((x) => x.block === "primer").length;
+  const focus = gym({ ...plain, emphasis: ["power"] });
+  assert.deepEqual(focus.map((d) => d.template), gym(plain).map((d) => d.template));
+  assert.ok(primers(focus) > primers(gym(plain)));
 });
 
 test("every strength exercise maps to a muscle group", () => {

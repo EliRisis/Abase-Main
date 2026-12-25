@@ -63,12 +63,23 @@ export function groupVolume(items: { muscles: string[]; sets: number }[]): Recor
 
 const topTwo = <K extends string>(scores: [K, number][]) => scores.filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 2);
 
+/** Naming a day: each lift counts mostly for what it is meant for, and the big lifts lead over the small ones. */
+const TITLE_WEIGHT: Record<string, number> = { primer: 0, main: 1.5, secondary: 1, accessory: 0.5, core: 0.25 };
+function titleVolume(items: { muscles: string[]; block: string; sets: number }[]): Record<MuscleGroup, number> {
+  const out = Object.fromEntries(MUSCLE_GROUPS.map((g) => [g, 0])) as Record<MuscleGroup, number>;
+  for (const it of items) {
+    const first = primaryGroup(it.muscles);
+    for (const g of directGroups(it.muscles)) out[g] += it.sets * (g === first ? 1 : 0.25) * (TITLE_WEIGHT[it.block] ?? 0.5);
+  }
+  return out;
+}
+
 /** "Back and Chest" for the weight room, "Linear Speed and Mobility" on the field. Warm-ups don't count. */
 export function focusLabel(track: "weight_room" | "field", items: { muscles: string[]; role: Attribute; block: string; sets: number }[]): string {
   const work = items.filter((i) => i.block !== "warmup");
   const list = work.length ? work : items;
   if (track === "weight_room") {
-    const volume = groupVolume(list);
+    const volume = titleVolume(list);
     const total = MUSCLE_GROUPS.reduce((s, g) => s + volume[g], 0);
     const top = topTwo(MUSCLE_GROUPS.map((g) => [g, volume[g]] as [MuscleGroup, number]));
     if (top.length === 0) return "Mobility";

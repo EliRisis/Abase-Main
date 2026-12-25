@@ -5,7 +5,7 @@ import { AttributeBars } from "@/components/program/attribute-bars";
 import { NewBlockForm, ProgramControls } from "@/components/program/program-controls";
 import { ShowMoreWeeks } from "@/components/session/show-more-weeks";
 import { TrackTabs } from "@/components/session/track-tabs";
-import { SessionExercises, type ExerciseLine } from "@/components/session/session-exercises";
+import { SessionExercises, TrainsLine, type ExerciseLine } from "@/components/session/session-exercises";
 import { SessionIcon } from "@/components/session/session-ui";
 import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 import { diffDays } from "@/lib/program/periodization";
@@ -100,7 +100,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
   // the current cycle of each track and everything after it
   const { data: blockRaw } = await supabase
     .from("user_program_days")
-    .select("*, user_program_day_exercises(*, exercise:exercises(slug, warmup_role, movement_pattern, prescription_mode, description, equipment))")
+    .select("*, user_program_day_exercises(*, exercise:exercises(slug, sub_pattern, muscle_groups, warmup_role, movement_pattern, prescription_mode, description, equipment))")
     .eq("program_id", program.id)
     .gte("week_number", Math.min(program.gym_cycle, program.field_cycle))
     .order("week_number")
@@ -137,6 +137,9 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
     note: r.rx_note,
     pattern: r.exercise?.movement_pattern as ExerciseLine["pattern"],
     warmupRole: r.exercise?.warmup_role ?? null,
+    slug: r.exercise?.slug ?? null,
+    subPattern: r.exercise?.sub_pattern ?? null,
+    muscles: r.exercise?.muscle_groups ?? null,
   });
 
   const { data: userPlan } = await supabase.from("user_plans").select("id, plan:plans(name)").eq("user_id", user.id).eq("status", "active").maybeSingle();
@@ -176,6 +179,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
                 {d.est_minutes ? ` · ~${d.est_minutes} min` : ""}
                 {done ? " · done" : ""}
               </span>
+              <TrainsLine rows={lines} className="mt-1" />
             </span>
             <span className="flex shrink-0 items-center gap-2 text-foreground">
               {done ? (

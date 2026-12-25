@@ -491,6 +491,8 @@ export async function goToNextDay(supabase: Client, userId: string, track: Track
 export interface DayExerciseRow extends Tables<"user_program_day_exercises"> {
   exercise: {
     slug: string;
+    sub_pattern: string | null;
+    muscle_groups: string[];
     warmup_role: string | null;
     movement_pattern: string | null;
     prescription_mode: Tables<"exercises">["prescription_mode"];
@@ -509,7 +511,7 @@ export interface DayExerciseRow extends Tables<"user_program_day_exercises"> {
 export async function loadDayExercises(supabase: Client, dayId: string): Promise<DayExerciseRow[]> {
   const { data } = await supabase
     .from("user_program_day_exercises")
-    .select("*, exercise:exercises(slug, warmup_role, movement_pattern, prescription_mode, description, equipment, attr_speed, attr_strength, attr_power, attr_agility, attr_coordination, attr_conditioning, attr_mobility)")
+    .select("*, exercise:exercises(slug, sub_pattern, muscle_groups, warmup_role, movement_pattern, prescription_mode, description, equipment, attr_speed, attr_strength, attr_power, attr_agility, attr_coordination, attr_conditioning, attr_mobility)")
     .eq("program_day_id", dayId)
     .order("order_index");
   return (data ?? []) as unknown as DayExerciseRow[];

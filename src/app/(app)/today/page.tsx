@@ -8,7 +8,7 @@ import { ReadinessCard } from "@/components/program/readiness-card";
 import { DaySwipe } from "@/components/session/day-swipe";
 import { ScrollIntoView } from "@/components/session/scroll-into-view";
 import { SessionCard } from "@/components/session/session-card";
-import type { ExerciseLine } from "@/components/session/session-exercises";
+import { TrainsLine, type ExerciseLine } from "@/components/session/session-exercises";
 import { TrackTabs } from "@/components/session/track-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Callout } from "@/components/ui/callout";
@@ -68,7 +68,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const [{ data: dayRaw }, { data: positionRow }, { data: logs }, { data: checkin }, recent] = await Promise.all([
     supabase
       .from("user_program_days")
-      .select("*, user_program_day_exercises(*, exercise:exercises(slug, warmup_role, movement_pattern, prescription_mode, description, equipment))")
+      .select("*, user_program_day_exercises(*, exercise:exercises(slug, sub_pattern, muscle_groups, warmup_role, movement_pattern, prescription_mode, description, equipment))")
       .in("id", ids),
     program.position_id ? supabase.from("positions").select("name, slug").eq("id", program.position_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("progress_logs").select("program_day_id, completed_at").eq("user_id", user.id).in("program_day_id", ids),
@@ -113,6 +113,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         note: r.rx_note,
         pattern: r.exercise?.movement_pattern as ExerciseLine["pattern"],
         warmupRole: r.exercise?.warmup_role ?? null,
+        slug: r.exercise?.slug ?? null,
+        subPattern: r.exercise?.sub_pattern ?? null,
+        muscles: r.exercise?.muscle_groups ?? null,
         loadReason: t && t.action !== "start" ? t.reason : null,
       };
     });
@@ -198,6 +201,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                 {isCurrent ? "Today: " : list.offset < 0 ? "Earlier: " : "Coming up: "}
                 {focus}
               </h2>
+              <TrainsLine rows={lines} className="mt-1" />
             </div>
             <DayArrow href={next} label="Next day">
               <ChevronRight size={18} />

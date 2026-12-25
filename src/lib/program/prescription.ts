@@ -122,7 +122,7 @@ const MODERATE_OVERRIDE: Partial<Record<PrescriptionMode, Partial<Record<Attribu
     agility: { sets: 4, reps: "1 rep, controlled", rest: 60, cue: "Technique first, about 85% effort" },
   },
   ballistic: {
-    power: { sets: 3, reps: "5", rest: 75, cue: "Crisp, submaximal jumps: stick every landing" },
+    power: { sets: 3, reps: "5", rest: 75, cue: "Crisp and submaximal: every rep fast and clean" },
   },
 };
 
@@ -194,6 +194,8 @@ export function prescribe(
   override?: RolePrescription | null,
 ): Rx {
   if (ctx.block === "warmup" && exercise.warmupRole) return warmupRx(exercise.warmupRole, exercise.name);
+  // armor: small-muscle work stored with the warm-up
+  if (ctx.block === "warmup" && exercise.tier === "accessory") return { sets: 2, reps: exercise.mode === "hold" ? "20 s" : "12-15", restSeconds: 30, loadPct: null, note: "Light and controlled, 2 or 3 reps short of hard" };
   const table = BASE_HIGH[exercise.mode];
   let base: Base = table[role] ?? table._;
   const moderate = ctx.intensity !== "high";
@@ -241,13 +243,21 @@ const MINUTES_PER_SET: Record<PrescriptionMode, number> = {
   mobility: 1.8,
 };
 
-export function estimateMinutes(items: { mode: PrescriptionMode; sets: number; reps: string }[]): number {
-  let total = 0;
-  for (const i of items) {
-    if (i.mode === "steady") {
-      const m = /(\d+)\s*min/.exec(i.reps);
-      total += m ? Number(m[1]) : 10;
-    } else total += i.sets * MINUTES_PER_SET[i.mode];
-  }
+/** In the gym the block decides the pace: long rests on a main lift, accessories and core paired up. */
+const GYM_MINUTES_PER_SET: Partial<Record<Block, number>> = { primer: 1.6, main: 3, secondary: 2.25, accessory: 1.5, core: 1.25, warmup: 1 };
+
+interface Timed { mode: PrescriptionMode; sets: number; reps: string; block?: Block }
+
+/** Unrounded minutes for one exercise. */
+export function minutesOf(i: Timed): number {
+  const named = /(\d+)\s*min/.exec(i.reps);
+  if (i.mode === "steady" || (i.block === "warmup" && named)) return named ? Number(named[1]) : 10;
+  const pace = i.block ? GYM_MINUTES_PER_SET[i.block] : undefined;
+  // only weights need the longer rests; a bodyweight main lift keeps its own pace
+  return i.sets * (pace !== undefined && (i.mode === "loaded" || pace < MINUTES_PER_SET[i.mode]) ? pace : MINUTES_PER_SET[i.mode]);
+}
+
+export function estimateMinutes(items: Timed[]): number {
+  const total = items.reduce((s, i) => s + minutesOf(i), 0);
   return Math.min(120, Math.max(10, Math.round(total / 5) * 5));
 }
