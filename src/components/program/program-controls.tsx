@@ -57,6 +57,7 @@ export function ProgramControls({
       {mode === "adjust" && (
         <AdjustProgram
           positions={positions}
+          surface={defaults.surface}
           initial={{ positionId: defaults.positionId ?? positions[0]?.id ?? "", secondaryId: defaults.secondaryPositionId, phase, focus, gymDays: defaults.gymDays ?? DEFAULT_GYM_DAYS, fieldDays: defaults.fieldDays ?? DEFAULT_FIELD_DAYS }}
           onDone={close}
         />

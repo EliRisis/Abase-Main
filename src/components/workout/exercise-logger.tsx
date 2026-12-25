@@ -1,10 +1,13 @@
 "use client";
 
+import { ExerciseName } from "@/components/session/session-exercises";
 import { Check, CheckCheck } from "@/components/icons";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { saveSetsAction, updateSetAction } from "@/app/(app)/log/[progressLogId]/actions";
 import { Button } from "@/components/ui/button";
+import { useRestTimer } from "@/components/workout/rest-timer";
+import { clock } from "@/lib/program/sessions";
 import { parseReps, parseWeight, type Parsed, type WeightUnit } from "@/lib/parse-input";
 import { cn } from "@/lib/utils";
 
@@ -21,8 +24,8 @@ export interface LoggerSet {
 
 export interface ExerciseLoggerProps {
   name: string;
-  /** h3 when the card sits under a block heading (Warm-up, Main...), so levels never skip. */
-  nested?: boolean;
+  /** What it is for: "Barbell Row, Back". */
+  category?: string;
   prescription: string;
   note: string | null;
   restSeconds: number | null;
@@ -99,6 +102,7 @@ function NumberCell({
 export function ExerciseLogger(props: ExerciseLoggerProps) {
   const [sets, setSets] = useState(props.sets);
   const [pending, start] = useTransition();
+  const timer = useRestTimer();
   const weightUnit: WeightUnit = props.unit === "kg" ? "kg" : "lb";
   const allDone = sets.every((s) => s.completed);
 
@@ -114,9 +118,12 @@ export function ExerciseLogger(props: ExerciseLoggerProps) {
   function toggle(s: LoggerSet) {
     const next = !s.completed;
     setSets((prev) => prev.map((x) => (x.id === s.id ? { ...x, completed: next } : x)));
+    if (next) timer.tick(s.id, props.restSeconds);
+    else timer.untick(s.id);
     void updateSetAction(s.id, next ? { completed: true, repsCompleted: props.countsReps ? s.reps : null, weight: props.showWeight ? s.weight : null } : { completed: false }).catch(() => {
       toast.error("Couldn't save that set. Check your connection.");
       setSets((prev) => prev.map((x) => (x.id === s.id ? { ...x, completed: !next } : x)));
+      if (next) timer.untick(s.id);
     });
   }
 
@@ -124,12 +131,14 @@ export function ExerciseLogger(props: ExerciseLoggerProps) {
     const todo = sets.filter((s) => !s.completed);
     if (todo.length === 0) return;
     setSets((prev) => prev.map((s) => ({ ...s, completed: true })));
+    timer.finish(todo.map((s) => s.id));
     start(async () => {
       try {
         await saveSetsAction(todo.map((s) => ({ id: s.id, repsCompleted: props.countsReps ? s.reps : null, weight: props.showWeight ? s.weight : null, completed: true })));
       } catch {
         toast.error("Couldn't save. Check your connection.");
         setSets((prev) => prev.map((s) => (todo.some((t) => t.id === s.id) ? { ...s, completed: false } : s)));
+        for (const s of todo) timer.untick(s.id);
       }
     });
   }
@@ -138,10 +147,10 @@ export function ExerciseLogger(props: ExerciseLoggerProps) {
     <div className="surface-card flex flex-col overflow-hidden">
       <div className="plate flex items-start justify-between gap-3 px-card-sm py-3">
         <div className="min-w-0">
-          {props.nested ? <h3 className="text-heading">{props.name}</h3> : <h2 className="text-heading">{props.name}</h2>}
+          <h2 className="text-heading">{props.category ? <ExerciseName name={props.name} category={props.category} /> : props.name}</h2>
           <p className="mt-1 text-caption text-muted">
             {props.prescription}
-            {props.restSeconds ? ` · rest ${props.restSeconds}s` : ""}
+            {props.restSeconds ? ` · rest ${clock(props.restSeconds)}` : ""}
           </p>
           {props.lastTime && <p className="text-caption text-muted">{props.lastTime}</p>}
           {props.note && <p className="mt-1 text-caption text-muted">{props.note}</p>}

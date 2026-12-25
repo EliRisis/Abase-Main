@@ -1,5 +1,6 @@
 "use client";
 
+import { ExerciseName } from "@/components/session/session-exercises";
 import { Check } from "@/components/icons";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -13,7 +14,7 @@ export interface RecoverySet {
 }
 
 /** Recovery logging is a checklist: one line per movement, one tick per round. No numbers to enter. */
-export function RecoveryLogger({ name, nested, prescription, note, sets: initial }: { name: string; nested?: boolean; prescription: string; note: string | null; sets: RecoverySet[] }) {
+export function RecoveryLogger({ name, category, prescription, note, sets: initial }: { name: string; category?: string; prescription: string; note: string | null; sets: RecoverySet[] }) {
   const [sets, setSets] = useState(initial);
 
   function toggle(s: RecoverySet) {
@@ -28,7 +29,7 @@ export function RecoveryLogger({ name, nested, prescription, note, sets: initial
   return (
     <div className="surface-card flex items-center justify-between gap-3 px-card-sm py-3">
       <div className="min-w-0">
-        {nested ? <h3 className="text-subheading">{name}</h3> : <h2 className="text-subheading">{name}</h2>}
+        <h2 className="text-subheading">{category ? <ExerciseName name={name} category={category} /> : name}</h2>
         <p className="text-caption text-muted">
           {prescription}
           {note ? ` · ${note}` : ""}

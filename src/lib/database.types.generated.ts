@@ -219,6 +219,12 @@ export type Database = {
       }
       exercises: {
         Row: {
+          contacts_per_rep: number
+          surfaces: string[]
+          core_category: string 
+          warmup_role: string 
+          sub_pattern: string 
+          exercise_tier: string 
           required_equipment: string[]
           attr_agility: number
           attr_conditioning: number
@@ -248,6 +254,12 @@ export type Database = {
           video_url: string | null
         }
         Insert: {
+          contacts_per_rep?: number
+          surfaces?: string[]
+          core_category?: string 
+          warmup_role?: string 
+          sub_pattern?: string 
+          exercise_tier?: string 
           required_equipment?: string[]
           attr_agility?: number
           attr_conditioning?: number
@@ -277,6 +289,12 @@ export type Database = {
           video_url?: string | null
         }
         Update: {
+          contacts_per_rep?: number
+          surfaces?: string[]
+          core_category?: string 
+          warmup_role?: string 
+          sub_pattern?: string 
+          exercise_tier?: string 
           required_equipment?: string[]
           attr_agility?: number
           attr_conditioning?: number
@@ -993,6 +1011,7 @@ export type Database = {
           id: string
           name: string
           slug: string
+          surface: string
         }
         Insert: {
           created_at?: string
@@ -1000,6 +1019,7 @@ export type Database = {
           id?: string
           name: string
           slug: string
+          surface?: string
         }
         Update: {
           created_at?: string
@@ -1007,6 +1027,7 @@ export type Database = {
           id?: string
           name?: string
           slug?: string
+          surface?: string
         }
         Relationships: []
       }

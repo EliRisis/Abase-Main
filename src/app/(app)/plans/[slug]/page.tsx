@@ -1,3 +1,6 @@
+import { cache } from "react";
+import { requireOnboardedProfile } from "@/lib/auth/require-profile";
+import { createClient } from "@/lib/supabase/server";
 import { PositionIcon, SportIcon } from "@/components/icons/app-icon";
 import { Clock, Info } from "@/components/icons";
 import { SessionIcon } from "@/components/session/session-ui";
@@ -17,13 +20,22 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { createClient } from "@/lib/supabase/server";
 import type { Tables, TrainingSetting } from "@/lib/database.types";
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+/** One read of the module per render, shared by the page and its metadata. */
+const loadPlan = cache(async (slug: string) => {
   const supabase = await createClient();
-  const { data } = await supabase.from("plans").select("name").eq("slug", (await params).slug).maybeSingle();
-  return { title: data?.name ?? "Module" };
+  const { data } = await supabase
+    .from("plans")
+    .select("*, sport:sports(id,name,slug), position:positions(id,name,slug)")
+    .eq("slug", slug)
+    .maybeSingle();
+  return data as unknown as PlanWithSportPosition | null;
+});
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const plan = await loadPlan((await params).slug);
+  return { title: plan?.name ?? "Module" };
 }
 
 const LEVEL_LABEL: Record<string, string> = {
@@ -54,17 +66,19 @@ export default async function PlanDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const supabase = await createClient();
+  // the (app) layout already loaded the signed-in profile; this reuses it (cached per render)
+  const { supabase, user, profile } = await requireOnboardedProfile();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  const { data: plan } = (await supabase
-    .from("plans")
-    .select("*, sport:sports(id,name,slug), position:positions(id,name,slug)")
-    .eq("slug", slug)
-    .single()) as unknown as { data: PlanWithSportPosition | null };
+  // independent reads run together instead of one after another
+  const [plan, { data: userPlans }] = (await Promise.all([
+    loadPlan(slug),
+    supabase
+      .from("user_plans")
+      .select("plan_id, status, plans(name)")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .maybeSingle(),
+  ])) as unknown as [PlanWithSportPosition | null, { data: UserPlanWithPlanName | null }];
 
   if (!plan) notFound();
 
@@ -75,44 +89,20 @@ export default async function PlanDetailPage({
     .order("week_number")
     .order("day_number")) as unknown as { data: PlanWorkoutWithWorkout[] | null };
 
-  let activeEnrollment: { plan_id: string; plan_name: string } | null = null;
-  let enrolledInThisPlan = false;
-
-  if (user) {
-    const { data: userPlans } = (await supabase
-      .from("user_plans")
-      .select("plan_id, status, plans(name)")
-      .eq("user_id", user.id)
-      .eq("status", "active")
-      .maybeSingle()) as unknown as { data: UserPlanWithPlanName | null };
-
-    if (userPlans) {
-      activeEnrollment = {
-        plan_id: userPlans.plan_id,
-        plan_name: userPlans.plans?.name ?? "your current plan",
-      };
-      enrolledInThisPlan = userPlans.plan_id === plan.id;
-    }
-  }
+  const activeEnrollment = userPlans ? { plan_id: userPlans.plan_id, plan_name: userPlans.plans?.name ?? "your current plan" } : null;
+  const enrolledInThisPlan = userPlans?.plan_id === plan.id;
 
   // "Why this matters for your position", derived from what the module actually trains.
-  let positionId: string | null = plan.position_id;
-  if (user) {
-    const { data: prof } = await supabase.from("profiles").select("position_id").eq("id", user.id).maybeSingle();
-    positionId = prof?.position_id ?? plan.position_id;
-  }
-  const { data: athletePosition } = positionId ? await supabase.from("positions").select("id, name, slug").eq("id", positionId).maybeSingle() : { data: null };
-  const why = await whyNoteFor(supabase, {
-    override: plan.why_note,
-    workoutIds: [...new Set((planWorkouts ?? []).map((pw) => pw.workout?.id).filter((id): id is string => !!id))],
-    positionId,
-  });
-
+  const positionId: string | null = profile.position_id ?? plan.position_id;
   // Which sessions (weight room / field / recovery) each workout is made of
   const workoutIds = [...new Set((planWorkouts ?? []).map((pw) => pw.workout?.id).filter((id): id is string => !!id))];
-  const { data: weRows } = workoutIds.length
-    ? await supabase.from("workout_exercises").select("workout_id, order_index, exercise:exercises(setting)").in("workout_id", workoutIds).order("order_index")
-    : { data: [] as { workout_id: string; order_index: number; exercise: { setting: TrainingSetting } | null }[] };
+  const [{ data: athletePosition }, why, { data: weRows }] = await Promise.all([
+    positionId ? supabase.from("positions").select("id, name, slug").eq("id", positionId).maybeSingle() : Promise.resolve({ data: null }),
+    whyNoteFor(supabase, { override: plan.why_note, workoutIds, positionId }),
+    workoutIds.length
+      ? supabase.from("workout_exercises").select("workout_id, order_index, exercise:exercises(setting)").in("workout_id", workoutIds).order("order_index")
+      : Promise.resolve({ data: [] as { workout_id: string; order_index: number; exercise: { setting: TrainingSetting } | null }[] }),
+  ]);
   const sessionsByWorkout = new Map<string, Session[]>();
   for (const id of workoutIds) {
     const items = (weRows ?? []).filter((r) => r.workout_id === id).map((r) => ({ setting: ((r.exercise as unknown as { setting: TrainingSetting } | null)?.setting ?? "either") as TrainingSetting }));

@@ -26,7 +26,7 @@ export async function loadContent(supabase: Client): Promise<Content> {
     supabase
       .from("exercises")
       .select(
-        "id, name, slug, attr_speed, attr_strength, attr_power, attr_agility, attr_coordination, attr_conditioning, attr_mobility, movement_pattern, prescription_mode, loaded_areas, required_equipment, min_level, setting, muscle_groups, exercise_positions(position_id), exercise_role_prescriptions(role, sets, reps, load_pct, tempo)",
+        "id, name, slug, attr_speed, attr_strength, attr_power, attr_agility, attr_coordination, attr_conditioning, attr_mobility, movement_pattern, prescription_mode, loaded_areas, required_equipment, min_level, setting, muscle_groups, exercise_tier, sub_pattern, core_category, warmup_role, surfaces, contacts_per_rep, exercise_positions(position_id), exercise_role_prescriptions(role, sets, reps, load_pct, tempo)",
       )
       .order("name"),
     supabase.from("phase_attribute_modifiers").select("phase, attribute, modifier"),
@@ -53,6 +53,12 @@ export async function loadContent(supabase: Client): Promise<Content> {
       minLevel: row.min_level,
       muscles: row.muscle_groups ?? [],
       rolePrescriptions: rp,
+      tier: row.exercise_tier,
+      subPattern: row.sub_pattern,
+      coreCategory: row.core_category,
+      warmupRole: row.warmup_role,
+      surfaces: row.surfaces ?? ["court", "field"],
+      contactsPerRep: Number(row.contacts_per_rep ?? 1),
     };
   });
 
@@ -74,6 +80,10 @@ export async function loadContent(supabase: Client): Promise<Content> {
 export interface PositionInfo {
   id: string;
   name: string;
+  slug: string;
+  sportSlug: string;
+  /** Where the athlete trains outside the weight room: basketball is a court, everything else a field. */
+  surface: "court" | "field";
   archetypeName: string | null;
   base: AttributeVector;
   rotational: boolean;
@@ -82,17 +92,21 @@ export interface PositionInfo {
 
 export async function loadPosition(supabase: Client, positionId: string): Promise<PositionInfo | null> {
   const [{ data: pos }, { data: needs }, { data: notes }] = await Promise.all([
-    supabase.from("positions").select("id, name, archetype:position_archetypes(name)").eq("id", positionId).maybeSingle(),
+    supabase.from("positions").select("id, name, slug, sport:sports(slug, surface), archetype:position_archetypes(name)").eq("id", positionId).maybeSingle(),
     supabase.from("position_needs_profiles").select("*").eq("position_id", positionId).maybeSingle(),
     supabase.from("position_attribute_notes").select("attribute, note").eq("position_id", positionId),
   ]);
   if (!pos) return null;
   const archetype = pos.archetype as unknown as { name: string } | null;
+  const sport = pos.sport as unknown as { slug: string; surface: string } | null;
   const nm: Partial<Record<Attribute, string>> = {};
   for (const n of notes ?? []) nm[n.attribute] = n.note;
   return {
     id: pos.id,
     name: pos.name,
+    slug: pos.slug,
+    sportSlug: sport?.slug ?? "",
+    surface: sport?.surface === "court" ? "court" : "field",
     archetypeName: archetype?.name ?? null,
     base: needs ? vectorFromRow(needs) : emptyVector(5),
     rotational: needs?.rotational ?? false,
@@ -174,12 +188,25 @@ export async function movePointer(supabase: Client, prog: Tables<"user_programs"
   return data ?? null;
 }
 
-export async function loadAthlete(supabase: Client, userId: string, now: Date = new Date()): Promise<AthleteState | null> {
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("position_id, secondary_position_id, equipment, gym_days, field_days, session_minutes, training_phase, level, timezone, target_date, target_event")
-    .eq("id", userId)
-    .maybeSingle();
+type AthleteProfile = Pick<
+  Tables<"profiles">,
+  "position_id" | "secondary_position_id" | "equipment" | "gym_days" | "field_days" | "session_minutes" | "training_phase" | "level" | "timezone" | "target_date" | "target_event"
+>;
+
+/**
+ * `knownProfile`: a page that already holds a fresh profile row (from the layout's cached read) passes it to
+ * skip one round trip before everything else can start. Never pass one that may be stale after a write.
+ */
+export async function loadAthlete(supabase: Client, userId: string, now: Date = new Date(), knownProfile?: AthleteProfile): Promise<AthleteState | null> {
+  const profile: AthleteProfile | null =
+    knownProfile ??
+    (
+      await supabase
+        .from("profiles")
+        .select("position_id, secondary_position_id, equipment, gym_days, field_days, session_minutes, training_phase, level, timezone, target_date, target_event")
+        .eq("id", userId)
+        .maybeSingle()
+    ).data;
   if (!profile) return null;
   const today = todayISO(profile.timezone, now);
   const [{ data: lims }, { data: evs }, series, { data: prog }, { data: fbRows }, { data: ckRows }] = await Promise.all([
@@ -240,6 +267,9 @@ export function buildAssembleInput(content: Content, position: PositionInfo, ath
   const phase = opts.phase ?? athlete.phase;
   return {
     positionId: position.id,
+    positionSlug: position.slug,
+    sportSlug: position.sportSlug,
+    surface: position.surface,
     rotational: position.rotational,
     phase,
     level: opts.level !== undefined ? opts.level : athlete.level,

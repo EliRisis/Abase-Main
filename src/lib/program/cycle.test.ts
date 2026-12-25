@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { canDo, DEFAULT_EQUIPMENT, EQUIPMENT_KEYS, parseRequirements } from "../equipment";
-import { assembleProgram, BALANCE_BAND, validateProgram, type AssembleInput } from "./assembler";
-import { focusLabel, groupVolume, MUSCLE_GROUPS } from "./focus";
+import { assembleProgram, gymDayKind, validateProgram, type AssembleInput, type ExerciseInput } from "./assembler";
+import { BALANCED, muscleVolume } from "./coverage";
+import { focusLabel } from "./focus";
 import { drillDistance, prescribe } from "./prescription";
 import { isBehind, isDue, nextPointer } from "./schedule";
 
 const content = JSON.parse(readFileSync(new URL("./__fixtures__/content.json", import.meta.url), "utf8"));
-const byId = new Map<string, { muscles: string[] }>(content.exercises.map((e: { id: string; muscles: string[] }) => [e.id, e]));
+const byId = new Map<string, ExerciseInput>(content.exercises.map((e: ExerciseInput) => [e.id, e]));
 
 const input = (over: Partial<AssembleInput>): AssembleInput => ({
   positionId: content.position.id,
@@ -54,7 +55,11 @@ for (const gym of [2, 3, 4, 5, 6]) {
         for (const [track, n] of [["weight_room", gym], ["field", field]] as const) {
           const days = result.days.filter((d) => d.weekNumber === w && d.setting === track);
           assert.deepEqual(days.map((d) => d.dayNumber), Array.from({ length: n }, (_, i) => i + 1));
-          for (const d of days) if (d.intensity !== "low") assert.ok(d.exercises.length >= 9, `${track} day ${d.dayNumber} of cycle ${w}: ${d.exercises.length} exercises`);
+          // sessions are built from blocks now, not padded to a fixed count
+          for (const d of days) {
+            const working = d.exercises.filter((x) => x.block !== "warmup").length;
+            if (d.intensity !== "low") assert.ok(working >= (track === "weight_room" ? 5 : 3), `${track} day ${d.dayNumber} of cycle ${w}: ${working} working exercises`);
+          }
         }
       }
       const wrong = validateProgram(result, cfg).filter((v) => ["day-count", "setting-mismatch", "wrong-track", "empty-session", "equipment", "level"].includes(v.rule));
@@ -62,13 +67,13 @@ for (const gym of [2, 3, 4, 5, 6]) {
     });
   }
 
-  test(`${gym} gym days: muscle groups are balanced over a cycle`, () => {
+  test(`${gym} gym days: muscle groups stay in proportion over a cycle`, () => {
     const result = assembleProgram(input({ days: { weight_room: gym, field: 3 } }));
     const days = result.days.filter((d) => d.weekNumber === 1 && d.setting === "weight_room" && d.intensity !== "low");
-    const volume = groupVolume(days.flatMap((d) => d.exercises.filter((x) => x.block !== "warmup").map((x) => ({ muscles: byId.get(x.exerciseId)!.muscles, sets: x.sets }))));
-    const mean = MUSCLE_GROUPS.reduce((s, g) => s + volume[g], 0) / MUSCLE_GROUPS.length;
-    const off = MUSCLE_GROUPS.filter((g) => volume[g] < mean * BALANCE_BAND.low || volume[g] > mean * BALANCE_BAND.high).map((g) => `${g} ${volume[g]} (mean ${mean.toFixed(1)})`);
-    assert.deepEqual(off, []);
+    const { total } = muscleVolume(days.map((d) => ({ kind: gymDayKind(gym, d.dayNumber, d.template), rows: d.exercises.map((x) => ({ e: byId.get(x.exerciseId)!, block: x.block, sets: x.sets, reps: x.reps })) })));
+    // no big muscle gets more than 2.5x another
+    const vals = BALANCED.map((m) => total[m]);
+    assert.ok(Math.min(...vals) > 0 && Math.max(...vals) / Math.min(...vals) <= 2.5, BALANCED.map((m) => `${m} ${total[m]}`).join(", "));
   });
 }
 
@@ -120,7 +125,7 @@ for (const [label, equipment] of [
       const result = assembleProgram(cfg);
       for (const d of result.days) {
         for (const x of d.exercises) assert.ok(canDo(requiresOf.get(x.exerciseId)!, have), `${x.name} needs ${requiresOf.get(x.exerciseId)}`);
-        if (d.intensity !== "low") assert.ok(d.exercises.length >= 8, `${days} days, ${d.setting} day ${d.dayNumber} of cycle ${d.weekNumber}: ${d.exercises.length} exercises`);
+        if (d.intensity !== "low") assert.ok(d.exercises.length >= (d.setting === "field" ? 4 : 6), `${days} days, ${d.setting} day ${d.dayNumber} of cycle ${d.weekNumber}: ${d.exercises.length} exercises`);
       }
       assert.deepEqual(validateProgram(result, cfg).filter((v) => ["equipment", "empty-session", "day-count", "wrong-track"].includes(v.rule)), []);
     }

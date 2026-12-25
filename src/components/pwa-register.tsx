@@ -16,7 +16,11 @@ export function PwaRegister() {
     navigator.serviceWorker.getRegistrations().then((regs) => {
       if (regs.length === 0) return;
       Promise.all([...regs.map((r) => r.unregister()), caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k))))]).then(() => {
-        if (navigator.serviceWorker.controller) window.location.reload();
+        // Reload at most once per tab: if a stale worker keeps coming back (e.g. a public/sw.js left by a local
+        // production build), reloading on every unregister turned into an endless reload loop.
+        if (!navigator.serviceWorker.controller || sessionStorage.getItem("abase-sw-cleaned")) return;
+        sessionStorage.setItem("abase-sw-cleaned", "1");
+        window.location.reload();
       });
     });
   }, []);

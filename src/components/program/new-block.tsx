@@ -105,7 +105,7 @@ export function NewBlockForm({
           </div>
           <Segmented label="Typical session length" value={minutes} onChange={setMinutes} options={SESSION_MINUTE_OPTIONS.map((m) => ({ value: m, label: m ? `${m} min` : "Full" }))} />
         </div>
-        <DaysPerWeek gym={gymDays} field={fieldDays} onGym={setGymDays} onField={setFieldDays} />
+        <DaysPerWeek gym={gymDays} field={fieldDays} onGym={setGymDays} onField={setFieldDays} surface={defaults.surface} />
         <input type="hidden" name="level" value={level} />
         <input type="hidden" name="sessionMinutes" value={minutes} />
         <input ref={confirmRef} type="hidden" name="confirmArchive" defaultValue="" />

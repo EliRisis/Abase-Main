@@ -1,3 +1,4 @@
+import { loadKind } from "@/lib/equipment";
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock } from "@/components/icons";
 import { PositionIcon } from "@/components/icons/app-icon";
 import Link from "next/link";
@@ -8,7 +9,7 @@ import { ReadinessCard } from "@/components/program/readiness-card";
 import { DaySwipe } from "@/components/session/day-swipe";
 import { ScrollIntoView } from "@/components/session/scroll-into-view";
 import { SessionCard } from "@/components/session/session-card";
-import type { ExerciseLine } from "@/components/session/session-exercises";
+import { TrainsLine, type ExerciseLine } from "@/components/session/session-exercises";
 import { TrackTabs } from "@/components/session/track-tabs";
 import { Badge } from "@/components/ui/badge";
 import { Callout } from "@/components/ui/callout";
@@ -17,6 +18,7 @@ import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 import { adjustToday } from "@/lib/program/periodization";
 import { daysIn, pointerOf, sessionTitle, TRACKS, type Track } from "@/lib/program/schedule";
 import { equipmentFor } from "@/lib/program/sessions";
+import { loadUserSurface } from "@/lib/program/surface";
 import { dayTargets, loadReadyAthlete, loadRecentSessions, nearbyEvents, type DayExerciseRow } from "@/lib/program/service";
 import { evaluateReadiness, patternsFromCategory } from "@/lib/readiness";
 import { INTENSITY_LABEL, INTENSITY_VARIANT, PHASE_LABEL } from "@/lib/training";
@@ -33,13 +35,14 @@ const hrefFor = (t: Track, offset: number) => (offset === 0 ? `/today?t=${slugOf
 /** One day per track: the one that is up now. Arrows and swipes look at neighbouring days without moving anything. */
 export default async function TodayPage({ searchParams }: { searchParams: Promise<{ t?: string; d?: string }> }) {
   const { t: trackParam, d: offsetParam } = await searchParams;
-  const { supabase, user } = await requireOnboardedProfile();
-  const athlete = await loadReadyAthlete(supabase, user.id);
+  const { supabase, user, profile } = await requireOnboardedProfile();
+  const athlete = await loadReadyAthlete(supabase, user.id, profile);
   const program = athlete?.activeProgram ?? null;
   // no assembled program: Today is the module dashboard, as before
   if (!athlete || !program) redirect("/dashboard?view=module");
 
   const today = athlete.today;
+  const surface = await loadUserSurface(supabase, user.id);
   const browsing: Track = trackParam === "gym" ? "weight_room" : "field";
   const requested = Math.trunc(Number(offsetParam)) || 0;
 
@@ -66,7 +69,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const [{ data: dayRaw }, { data: positionRow }, { data: logs }, { data: checkin }, recent] = await Promise.all([
     supabase
       .from("user_program_days")
-      .select("*, user_program_day_exercises(*, exercise:exercises(slug, movement_pattern, prescription_mode, description, equipment))")
+      .select("*, user_program_day_exercises(*, exercise:exercises(slug, exercise_tier, sub_pattern, muscle_groups, warmup_role, movement_pattern, prescription_mode, description, equipment, required_equipment))")
       .in("id", ids),
     program.position_id ? supabase.from("positions").select("name, slug").eq("id", program.position_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("progress_logs").select("program_day_id, completed_at").eq("user_id", user.id).in("program_day_id", ids),
@@ -109,7 +112,11 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         targetWeight: t?.weight ?? (r.target_weight != null ? Number(r.target_weight) : null),
         unit: t?.unit ?? r.weight_unit,
         note: r.rx_note,
-        pattern: r.exercise?.movement_pattern as ExerciseLine["pattern"],
+        slug: r.exercise?.slug ?? null,
+        subPattern: r.exercise?.sub_pattern ?? null,
+        muscles: r.exercise?.muscle_groups ?? null,
+        tier: r.exercise?.exercise_tier ?? null,
+        load: loadKind(r.exercise?.prescription_mode, r.exercise?.required_equipment),
         loadReason: t && t.action !== "start" ? t.reason : null,
       };
     });
@@ -165,6 +172,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           minutes={day.est_minutes}
           equipment={equipmentFor(day.user_program_day_exercises.map((r) => ({ equipment: r.exercise?.equipment ?? null })))}
           positionSlug={positionRow?.slug}
+          surface={surface}
           status={started ? "started" : "todo"}
           action={isCurrent && !completed ? startProgramDayAction.bind(null, day.id) : undefined}
           startLabel={started ? "Continue session" : "Start session"}
@@ -194,6 +202,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
                 {isCurrent ? "Today: " : list.offset < 0 ? "Earlier: " : "Coming up: "}
                 {focus}
               </h2>
+              <TrainsLine rows={lines} className="mt-1" />
             </div>
             <DayArrow href={next} label="Next day">
               <ChevronRight size={18} />
@@ -252,7 +261,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 
       <ReadinessCard alreadyCheckedIn={checkin ? { score: checkin.score } : null} advisory={null} todayDayId={null} />
 
-      <TrackTabs defaultTrack={defaultTrack} field={panel("field")} gym={panel("weight_room")} />
+      <TrackTabs surface={surface} defaultTrack={defaultTrack} field={panel("field")} gym={panel("weight_room")} />
     </div>
   );
 }
