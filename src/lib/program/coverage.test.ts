@@ -5,15 +5,16 @@ import { test } from "node:test";
 import { assembleProgram } from "./assembler";
 import { auditProgram, makeInput, type FixtureContent } from "./audit";
 import { directGroups } from "./focus";
+import { workOf } from "./muscles";
 
 const content = JSON.parse(readFileSync(new URL("./__fixtures__/content.json", import.meta.url), "utf8")) as FixtureContent;
 const byId = new Map(content.exercises.map((e) => [e.id, e]));
 
 const SPLITS: Record<number, string[]> = {
-  2: ["full_strength", "full_strength"],
-  3: ["full_strength", "full_strength", "full_strength"],
+  2: ["upper_strength", "lower_strength"],
+  3: ["upper_strength", "upper_strength", "lower_strength"],
   4: ["lower_strength", "upper_strength", "lower_strength", "upper_strength"],
-  5: ["gym_power", "lower_strength", "lower_strength", "upper_strength", "upper_strength"],
+  5: ["lower_strength", "lower_strength", "upper_strength", "upper_strength", "upper_strength"],
   // legs, push, pull, twice
   6: ["lower_strength", "lower_strength", "upper_strength", "upper_strength", "upper_strength", "upper_strength"],
 };
@@ -60,8 +61,7 @@ test("throwers get shoulder-health work and no heavy overhead press as a main li
       const input = makeInput(content, { position, phase: "off_season", level, gym: 4, field: 3, weeks: 4 });
       for (const d of assembleProgram(input).days.filter((x) => x.setting === "weight_room"))
         for (const x of d.exercises) {
-          const sub = byId.get(x.exerciseId)!.subPattern ?? "";
-          if (sub === "shoulder_cuff" || sub === "h_pull_rear" || sub === "shoulder_scap") n += x.sets;
+          if (workOf(byId.get(x.exerciseId)!).direct.includes("rotator_cuff")) n += x.sets;
         }
     }
     return n;

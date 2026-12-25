@@ -1,5 +1,6 @@
 "use client";
 
+import { ExerciseName } from "@/components/session/session-exercises";
 import { Check, CheckCheck } from "@/components/icons";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -21,8 +22,8 @@ export interface LoggerSet {
 
 export interface ExerciseLoggerProps {
   name: string;
-  /** h3 when the card sits under a block heading (Warm-up, Main...), so levels never skip. */
-  nested?: boolean;
+  /** What it is for: "Barbell Row, Back". */
+  category?: string;
   prescription: string;
   note: string | null;
   restSeconds: number | null;
@@ -138,7 +139,7 @@ export function ExerciseLogger(props: ExerciseLoggerProps) {
     <div className="surface-card flex flex-col overflow-hidden">
       <div className="plate flex items-start justify-between gap-3 px-card-sm py-3">
         <div className="min-w-0">
-          {props.nested ? <h3 className="text-heading">{props.name}</h3> : <h2 className="text-heading">{props.name}</h2>}
+          <h2 className="text-heading">{props.category ? <ExerciseName name={props.name} category={props.category} /> : props.name}</h2>
           <p className="mt-1 text-caption text-muted">
             {props.prescription}
             {props.restSeconds ? ` · rest ${props.restSeconds}s` : ""}

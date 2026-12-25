@@ -2,15 +2,16 @@
 // is it enough, is it balanced, does it fit the time) and repairs what fails: a set more, an exercise added, or a swap.
 // Pure and deterministic. Runs on every cycle of every block, including lighter ones and short sessions.
 import type { ExerciseInput } from "./assembler";
-import { countsAsWork, isArmor, levelOf, MUSCLES, TARGETS, workOf, type Muscle, type MuscleLevel } from "./muscles";
+import { belongsOn, countsAsWork, levelOf, MUSCLES, TARGETS, workOf, type DayKind, type Muscle, type MuscleLevel } from "./muscles";
 import { minutesOf, type Block } from "./prescription";
+import { WARMUP_MINUTES } from "./warmup";
 
 export interface PlanRow { e: ExerciseInput; block: Block; sets: number; reps: string }
-export interface PlanDay { rows: PlanRow[]; region: "lower" | "upper" | "full" }
+export interface PlanDay { rows: PlanRow[]; kind: DayKind }
 
-/** Weekly sets per muscle by gym days (index 0 = 1 day). A direct set counts 1, an assisting one a half. */
+/** The smallest useful amount of work: weekly sets per muscle by gym days (index 0 = 1 day). A direct set counts 1, an assisting one a half. */
 const MINIMUM: Record<MuscleLevel, number[]> = {
-  major: [3, 5, 7, 8, 8, 9],
+  major: [3, 4, 6, 6, 7, 8],
   direct: [1, 2, 3, 3, 4, 4],
   support: [1, 1.5, 2, 2, 3, 3],
 };
@@ -19,6 +20,11 @@ const PRIORITY_SETS = 4;
 /** More sets than this for one muscle in one day add fatigue, not training. */
 export const DAY_CAP = 11;
 export const MAX_WORKING = 10;
+/** With two or three gym days there is one leg day, so a day has to hold more. */
+export const maxWorking = (days: number) => (days <= 3 ? 12 : MAX_WORKING);
+/** Two different curls, extensions or push-ups in one day are fine; for everything else one exercise per movement. */
+export const REPEATABLE = new Set(["arms_biceps", "arms_triceps", "h_push_pushup"]);
+export const MAX_CORE = 3;
 export const MIN_WORKING = 6;
 export const FULL_SESSION_MINUTES = 80;
 /** Pressing always trains the front delts and hinging the lower back, so they don't need an exercise of their own. */
@@ -54,7 +60,7 @@ const PLANES = ["squat", "hinge", "single_leg", "h_push", "v_push", "h_pull", "v
 const planeOf = (e: ExerciseInput) => (e.subPattern === "v_pull_pullover" ? undefined : PLANES.find((p) => e.subPattern?.startsWith(p)));
 const isLift = (e: ExerciseInput) => e.tier === "main" || e.tier === "secondary" || e.tier === "accessory";
 
-export const dayMinutes = (d: PlanDay): number => d.rows.reduce((s, r) => s + minutesOf({ mode: r.e.mode, sets: r.sets, reps: r.reps, block: r.block }), 0);
+export const dayMinutes = (d: PlanDay): number => d.rows.reduce((s, r) => s + minutesOf({ mode: r.e.mode, sets: r.sets, reps: r.reps, block: r.block }), WARMUP_MINUTES);
 
 export function minimumFor(m: Muscle, days: number, factor: number): number {
   const base = MINIMUM[levelOf(m)][Math.max(1, Math.min(6, days)) - 1];
@@ -69,7 +75,7 @@ export function muscleVolume(days: PlanDay[], locked: ExerciseInput[][] = []) {
   const zero = () => Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<Muscle, number>;
   const total = zero(), direct = zero(), exposure = zero();
   const byDay: Record<Muscle, number>[] = [];
-  const all = [...days.map((d) => d.rows), ...locked.map((l) => l.map((e): PlanRow => ({ e, block: isArmor(e) ? "warmup" : e.tier === "primer" ? "primer" : e.tier === "warmup" ? "warmup" : "accessory", sets: LOCKED_SETS, reps: "" })))];
+  const all = [...days.map((d) => d.rows), ...locked.map((l) => l.map((e): PlanRow => ({ e, block: e.tier === "primer" || e.tier === "plyo" ? "primer" : e.tier === "warmup" ? "warmup" : "accessory", sets: LOCKED_SETS, reps: "" })))];
   for (const rows of all) {
     const today = zero();
     for (const r of rows) {
@@ -101,7 +107,7 @@ export function checkCycle(days: PlanDay[], ctx: CoverageContext, can: Set<Muscl
     if (v.total[m] < need) add("muscle.volume", `${label}: ${v.total[m]} sets, needs ${need}`, weight * (0.5 + (need - v.total[m]) / need), { muscle: m });
     const ownExercise = ALWAYS_DIRECT.has(m) ? n >= 2 : n >= 3 && level !== "major" && !COVERED_BY_COMPOUNDS.has(m);
     if (ownExercise && v.direct[m] === 0) add("muscle.direct", `${label}: no exercise of its own`, ALWAYS_DIRECT.has(m) ? 12 : weight, { muscle: m });
-    if (n >= 2 && level === "major" && v.exposure[m] < 2) add("muscle.frequency", `${label}: trained on ${v.exposure[m]} day`, 4, { muscle: m });
+    if (n >= 6 && level === "major" && v.exposure[m] < 2) add("muscle.frequency", `${label}: trained on ${v.exposure[m]} day`, 4, { muscle: m });
     if (n >= 2 && ctx.priority.includes(m)) {
       const want = Math.max(2, Math.round((n >= 3 ? PRIORITY_SETS : PRIORITY_SETS - 1) * ctx.factor));
       if (v.direct[m] < want) add("muscle.priority", `${label}: ${v.direct[m]} sets of its own, this position needs ${want}`, 2 + (2 * (want - v.direct[m])) / want, { muscle: m });
@@ -127,50 +133,38 @@ export function checkCycle(days: PlanDay[], ctx: CoverageContext, can: Set<Muscl
     const count = d.rows.filter(working).length;
     if (!ctx.limit && count < MIN_WORKING) add("day.thin", `day ${i + 1}: ${count} exercises`, 2 * (MIN_WORKING - count), { day: i });
     if (!ctx.limit && !d.rows.some((r) => r.block === "core")) add("day.core", `day ${i + 1}: no core work`, 2, { day: i });
-    if (count > MAX_WORKING) add("day.count", `day ${i + 1}: ${count} exercises`, 3 * (count - MAX_WORKING), { day: i });
+    if (count > maxWorking(n)) add("day.count", `day ${i + 1}: ${count} exercises`, 3 * (count - maxWorking(n)), { day: i });
     const minutes = dayMinutes(d);
     const cap = ctx.limit ?? FULL_SESSION_MINUTES;
     if (minutes > cap) add("day.minutes", `day ${i + 1}: ${Math.round(minutes)} minutes, limit ${cap}`, 4 + (minutes - cap) * 4, { day: i });
-    for (const m of MUSCLES) if (v.byDay[i][m] > DAY_CAP) add("day.overload", `day ${i + 1}: ${v.byDay[i][m]} sets for ${TARGETS[m].label}`, 1 + (v.byDay[i][m] - DAY_CAP) * 0.3, { muscle: m, day: i });
+    // (glutes work in every squat, hinge and lunge, so a leg day always runs higher there)
+    for (const m of MUSCLES) if (m !== "glutes" && v.byDay[i][m] > DAY_CAP) add("day.overload", `day ${i + 1}: ${v.byDay[i][m]} sets for ${TARGETS[m].label}`, 1 + (v.byDay[i][m] - DAY_CAP) * 0.3, { muscle: m, day: i });
   });
   return out;
 }
 
-const RANGE: Partial<Record<Block, [number, number]>> = { main: [3, 5], secondary: [3, 4], accessory: [2, 3], core: [2, 3], warmup: [2, 3] };
-const LOWER_MUSCLES = new Set<Muscle>(["quads", "hamstrings", "glutes", "side_glutes", "adductors", "calves"]);
+const RANGE: Partial<Record<Block, [number, number]>> = { main: [3, 5], secondary: [3, 4], accessory: [2, 4], core: [2, 3] };
 const keyOf = (i: Issue) => `${i.rule}:${i.muscle ?? ""}:${i.day ?? ""}:${i.plane ?? ""}`;
 const total = (issues: Issue[]) => issues.reduce((s, i) => s + i.cost, 0);
-const part = (r: PlanRow) => (r.e.warmupRole ?? "").split("_")[0];
 
 /** The block a repair exercise joins, or null when it can't be one: heavy lifts are never dropped in as extras. */
 function extraBlock(e: ExerciseInput): Block | null {
-  if (isArmor(e)) return "warmup";
   if (e.tier === "core") return e.slug === "copenhagen-plank" ? "accessory" : "core";
   if (e.tier === "accessory") return "accessory";
   if (e.tier === "secondary" && !(e.mode === "loaded" && e.attrs.strength >= 7)) return "accessory";
   return null;
 }
 
-/** Main, secondary and accessory lifts together; core work comes on top. */
-const LIFT_BLOCKS: Block[] = ["main", "secondary", "accessory"];
-const MAX_LIFTS = 8;
-
-/** Can this exercise join the day? One per movement, at most two core exercises, never two of a core category. */
+/** Can this exercise join the day? Only if it matches the day; one per movement, never two of a core category. */
 function fitsDay(e: ExerciseInput, block: Block, day: PlanDay, without?: PlanRow): boolean {
   const rows = day.rows.filter((r) => r !== without);
-  if (rows.some((r) => r.e.id === e.id || (e.subPattern && r.e.subPattern === e.subPattern))) return false;
+  if (!belongsOn(day.kind, e) || rows.some((r) => r.e.id === e.id)) return false;
+  if (e.subPattern && rows.filter((r) => r.e.subPattern === e.subPattern).length >= (REPEATABLE.has(e.subPattern) ? 2 : 1)) return false;
   if (block === "core") {
     const core = rows.filter((r) => r.block === "core");
-    if (core.length >= 2 || core.some((r) => r.e.coreCategory === e.coreCategory)) return false;
+    if (core.length >= MAX_CORE || core.some((r) => r.e.coreCategory === e.coreCategory)) return false;
   }
-  if (block === "accessory" && rows.filter((r) => LIFT_BLOCKS.includes(r.block)).length >= MAX_LIFTS) return false;
   return true;
-}
-
-/** Leg work belongs on a leg day and arm work on an upper day when there is a choice. */
-function wrongRegion(e: ExerciseInput, block: Block, d: PlanDay): number {
-  if (d.region === "full" || block === "core" || block === "warmup") return 0;
-  return (d.region === "lower") === workOf(e).direct.some((x) => LOWER_MUSCLES.has(x)) ? 0 : 0.4;
 }
 
 interface Edit { apply: () => void; undo: () => void; bias: number }
@@ -179,7 +173,7 @@ const rangeOf = (b: Block, low: boolean): [number, number] => { const [lo, hi] =
 
 /** One set more or less, inside the range of the block. */
 function setEdits(r: PlanRow, by: 1 | -1, low: boolean): Edit[] {
-  if (!RANGE[r.block] || (r.block === "warmup" && !isArmor(r.e))) return [];
+  if (!RANGE[r.block] ) return [];
   const [lo, hi] = rangeOf(r.block, low);
   if (by === 1 ? r.sets >= hi : r.sets <= lo) return [];
   return [{ apply: () => { r.sets += by; }, undo: () => { r.sets -= by; }, bias: 0 }];
@@ -190,17 +184,14 @@ function removeEdit(d: PlanDay, r: PlanRow, bias: number): Edit {
   return { apply: () => { at = d.rows.indexOf(r); d.rows.splice(at, 1); }, undo: () => { d.rows.splice(at, 0, r); }, bias };
 }
 
-/** Cut one session to its time limit. It always keeps a main lift and one drill of each warm-up part. */
+/** Cut one session to its time limit. It always keeps a main lift. */
 export function fitTime(d: PlanDay, cap: number, low: boolean, cost: () => number): void {
   for (let guard = 0; guard < 60 && dayMinutes(d) > cap; guard++) {
-    const warm = d.rows.filter((r) => r.block === "warmup" && !isArmor(r.e));
     const edits: Edit[] = [];
     for (const r of d.rows) {
       if (r.block === "finisher") edits.push(removeEdit(d, r, -3));
       else if (r.block === "primer") edits.push(removeEdit(d, r, -1));
-      else if (r.block === "warmup" && !isArmor(r.e)) {
-        if (warm.filter((x) => part(x) === part(r)).length > 1) edits.push(removeEdit(d, r, -2));
-      } else {
+      else {
         edits.push(...setEdits(r, -1, low));
         if (r.block !== "main" || d.rows.filter((x) => x.block === "main").length > 1) edits.push(removeEdit(d, r, 0));
       }
@@ -253,9 +244,9 @@ export function repairCycle(days: PlanDay[], ctx: CoverageContext, repsFor: (e: 
       const d = days[target.day];
       for (const e of ctx.pool) {
         const block = extraBlock(e);
-        if (!block || block === "warmup" || (target.rule === "day.core" && block !== "core") || !fitsDay(e, block, d)) continue;
+        if (!block || (target.rule === "day.core" && block !== "core") || !fitsDay(e, block, d)) continue;
         const row: PlanRow = { e, block, sets: 2, reps: repsFor(e, block) };
-        edits.push({ apply: () => { d.rows.push(row); }, undo: () => { d.rows.splice(d.rows.indexOf(row), 1); }, bias: wrongRegion(e, block, d) + repeatCost(e, block) });
+        edits.push({ apply: () => { d.rows.push(row); }, undo: () => { d.rows.splice(d.rows.indexOf(row), 1); }, bias: repeatCost(e, block) });
       }
     } else if (target.rule.startsWith("day.") && target.day !== undefined) {
       const d = days[target.day];
@@ -281,12 +272,12 @@ export function repairCycle(days: PlanDay[], ctx: CoverageContext, repsFor: (e: 
         }
         for (const e of wanted) {
           const block = extraBlock(e)!;
-          const bias = wrongRegion(e, block, d) + repeatCost(e, block);
+          const bias = repeatCost(e, block);
           const row: PlanRow = { e, block, sets: 2, reps: repsFor(e, block) };
           if (fitsDay(e, block, d)) edits.push({ apply: () => { d.rows.push(row); }, undo: () => { d.rows.splice(d.rows.indexOf(row), 1); }, bias: bias + 0.05 });
           for (const old of d.rows) {
             if (old.block !== block && !(old.block === "accessory" && block === "core") && !(old.block === "core" && block === "accessory")) continue;
-            if (old.block === "warmup" ? !isArmor(old.e) : !working(old)) continue;
+            if (!working(old)) continue;
             // a gym day always keeps a core exercise
             if (old.block === "core" && block !== "core" && d.rows.filter((r) => r.block === "core").length < 2) continue;
             if (!fitsDay(e, block, d, old)) continue;

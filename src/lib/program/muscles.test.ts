@@ -1,18 +1,18 @@
-// The 25-muscle coverage system: every muscle trained in every plan, arms in every cycle, and a check that really catches mistakes.
+// The rules a new exercise has to fit: one tag decides its category and its day. Every muscle trained in every plan, arms in every cycle, and a check that really catches mistakes.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { assembleProgram, eligiblePool, type AssembleInput } from "./assembler";
+import { assembleProgram, eligiblePool, gymDayKind, type AssembleInput } from "./assembler";
 import { makeInput, matrix, type FixtureContent } from "./audit";
 import { checkCycle, muscleVolume, type CoverageContext, type PlanDay } from "./coverage";
-import { isArmor, isThrower, MUSCLES, priorityMuscles, sessionMuscles, workOf, type Muscle } from "./muscles";
+import { belongsOn, categoryOf, isThrower, MUSCLES, priorityMuscles, sessionMuscles, workOf, type Muscle } from "./muscles";
 
 const content = JSON.parse(readFileSync(new URL("./__fixtures__/content.json", import.meta.url), "utf8")) as FixtureContent;
 const byId = new Map(content.exercises.map((e) => [e.id, e]));
 const gymCycles = (input: AssembleInput): PlanDay[][] => {
   const days = assembleProgram(input).days.filter((d) => d.setting === "weight_room" && d.intensity !== "low");
   return [...new Set(days.map((d) => d.weekNumber))].map((w) =>
-    days.filter((d) => d.weekNumber === w).map((d): PlanDay => ({ region: "full", rows: d.exercises.map((x) => ({ e: byId.get(x.exerciseId)!, block: x.block, sets: x.sets, reps: x.reps })) })),
+    days.filter((d) => d.weekNumber === w).map((d): PlanDay => ({ kind: gymDayKind(input.days!.weight_room!, d.dayNumber, d.template), rows: d.exercises.map((x) => ({ e: byId.get(x.exerciseId)!, block: x.block, sets: x.sets, reps: x.reps })) })),
   );
 };
 const contextOf = (input: AssembleInput): CoverageContext => ({
@@ -79,7 +79,7 @@ test("the check catches a plan that has been broken on purpose", () => {
   assert.ok(rules(fresh().map((d) => ({ ...d, rows: d.rows.filter((r) => !/^(h_pull|v_pull)/.test(r.e.subPattern ?? "")) }))).includes("balance.pull:mid_back"));
 });
 
-test("the line under a title lists what the exercises train, armor included and warm-ups left out", () => {
+test("the line under a title lists what the exercises train, without the warm-up drills of older blocks", () => {
   const row = (slug: string, block: string) => { const e = content.exercises.find((x) => x.slug === slug)!; return { slug, block, subPattern: e.subPattern, muscles: e.muscles }; };
   const line = sessionMuscles([row("tibialis-raise", "warmup"), row("dumbbell-curl", "accessory"), row("push-up", "main"), { slug: "air-squat-prep", block: "warmup", muscles: ["Quads"] }]);
   assert.deepEqual(line.trains, ["Chest", "Biceps", "Shins"]);
@@ -89,5 +89,31 @@ test("the line under a title lists what the exercises train, armor included and 
 test("every gym exercise that counts as training is mapped to a muscle", () => {
   const work = content.exercises.filter((e) => e.setting !== "field" && ["main", "secondary", "accessory", "core"].includes(e.tier ?? ""));
   assert.deepEqual(work.filter((e) => workOf(e).direct.length + workOf(e).helps.length === 0).map((e) => e.name), []);
-  assert.ok(work.filter(isArmor).length >= 8);
+});
+
+test("every exercise on a gym day belongs there, for every number of days", () => {
+  for (const gym of [2, 3, 4, 5, 6]) {
+    const input = makeInput(content, { position: "Wide Receiver", phase: "off_season", level: "advanced", gym, field: 3, weeks: 4 });
+    for (const day of gymCycles(input).flat()) for (const r of day.rows) assert.ok(belongsOn(day.kind, r.e), `${gym} days: ${r.e.name} (${categoryOf(r.e)}) on a ${day.kind} day`);
+  }
+  const press = content.exercises.find((e) => e.slug === "incline-dumbbell-press")!;
+  assert.equal(belongsOn("pull", press), false);
+  assert.equal(belongsOn("push", press), true);
+});
+
+test("each exercise has one plain category", () => {
+  const of = (slug: string) => categoryOf(content.exercises.find((e) => e.slug === slug)!);
+  assert.deepEqual(["barbell-row", "chin-up", "incline-dumbbell-press", "hammer-curl", "box-jump", "pallof-press", "copenhagen-plank"].map(of), ["Back", "Back", "Chest", "Biceps", "Jumps", "Core", "Inner thighs"]);
+  for (const e of content.exercises) assert.ok(categoryOf(e).length > 0, e.name);
+});
+
+test("with four days legs come twice, and the second leg day opens with jumps and holds the most core work", () => {
+  const input = makeInput(content, { position: "Wide Receiver", phase: "off_season", level: "advanced", gym: 4, field: 3, weeks: 1 });
+  const days = assembleProgram(input).days.filter((d) => d.setting === "weight_room");
+  assert.deepEqual(days.map((d) => d.title), ["Legs", "Chest, Shoulders and Triceps", "Legs, Core and Jumps", "Back and Biceps"]);
+  const categories = days.map((d) => d.exercises.map((x) => categoryOf(byId.get(x.exerciseId)!)));
+  assert.deepEqual(categories[2].slice(0, 2), ["Jumps", "Jumps"]);
+  const core = categories.map((c) => c.filter((x) => x === "Core").length);
+  assert.equal(core[2], 3);
+  assert.ok(core.every((n, i) => i === 2 || n < core[2]));
 });

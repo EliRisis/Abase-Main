@@ -2,10 +2,10 @@
 // Pure (no I/O). `scripts/audit-programs.mjs` prints samples and runs it; `audit.test.ts` runs it in `npm test`.
 // Each generator step adds its own check group; a group is switched on in ACTIVE_GROUPS once that step is done.
 import { EQUIPMENT_KEYS } from "../equipment";
-import { assembleProgram, eligiblePool, type AssembleInput, type AssembleResult, type AssembledDay, type ExerciseInput, type Violation } from "./assembler";
-import { BALANCED, checkCycle, muscleVolume, type PlanDay } from "./coverage";
+import { assembleProgram, eligiblePool, gymDayKind, type AssembleInput, type AssembleResult, type AssembledDay, type ExerciseInput, type Violation } from "./assembler";
+import { BALANCED, checkCycle, MAX_CORE, maxWorking, muscleVolume, REPEATABLE, type PlanDay } from "./coverage";
 import { directGroups, MUSCLE_GROUPS, type MuscleGroup } from "./focus";
-import { isArmor, isThrower, priorityMuscles } from "./muscles";
+import { belongsOn, isThrower, priorityMuscles } from "./muscles";
 
 export type AuditGroup = "anatomy" | "coverage" | "warmup" | "core" | "court" | "field";
 /** The most-trained big muscle gets at most this many times the sets of the least-trained one. */
@@ -137,17 +137,17 @@ export function auditProgram(result: AssembleResult, input: AssembleInput, group
   if (on("anatomy")) {
     for (const d of result.days.filter((x) => x.setting === "weight_room" && !isLow(x))) {
       const w = working(d);
-      const fullBody = d.template === "full_strength";
-      const power = d.template === "gym_power";
+      const kind = gymDayKind(input.days?.weight_room ?? 3, d.dayNumber, d.template);
+      const upper = kind === "upper";
       const n = (b: string) => count(d, b);
       const lifts = w.length - n("primer");
-      if (!timed && (w.length < 6 || lifts > 10)) add("gym.working-count", `${where(d)}: ${w.length} working exercises`);
+      if (!timed && (w.length < 6 || lifts > maxWorking(gymDays(result, d.weekNumber).length))) add("gym.working-count", `${where(d)}: ${w.length} working exercises`);
       if (!timed) {
-        if (n("main") !== (fullBody ? 2 : 1)) add("gym.main-count", `${where(d)}: ${n("main")} main lifts (${d.template})`);
+        if (n("main") !== (upper ? 2 : 1) && !(input.equipment && n("main") === 0 && kind === "arms")) add("gym.main-count", `${where(d)}: ${n("main")} main lifts (${d.template})`);
         if (n("primer") > 2) add("gym.primer-count", `${where(d)}: ${n("primer")} primers`);
-        if (n("secondary") < (power || input.equipment ? 0 : 1) || n("secondary") > 3) add("gym.secondary-count", `${where(d)}: ${n("secondary")} secondary`);
-        if (n("accessory") > (input.equipment ? 7 : 5) || n("accessory") < 1) add("gym.accessory-count", `${where(d)}: ${n("accessory")} accessory`);
-        if (n("core") < 1 || n("core") > 2) add("gym.core-count", `${where(d)}: ${n("core")} core`);
+        if (n("secondary") > 3) add("gym.secondary-count", `${where(d)}: ${n("secondary")} secondary`);
+        if (n("accessory") > 9 || n("accessory") < 1) add("gym.accessory-count", `${where(d)}: ${n("accessory")} accessory`);
+        if (n("core") < 1 || n("core") > MAX_CORE) add("gym.core-count", `${where(d)}: ${n("core")} core`);
         if (n("finisher") > 1) add("gym.finisher-count", `${where(d)}: ${n("finisher")} finishers`);
       }
       let last = -1;
@@ -157,15 +157,16 @@ export function auditProgram(result: AssembleResult, input: AssembleInput, group
         last = Math.max(last, o);
         const e = ex(exs, x.exerciseId);
         if (x.block === "main" && !has(e, "main") && !(!e.tier && tierOf(e) === "main")) add("gym.main-eligible", `${where(d)}: ${x.name} is not a main-lift exercise`);
-        const limits: Record<string, [number, number]> = { main: [2, 5], primer: [2, 5], secondary: [2, 4], accessory: [2, 3], core: [2, 3], finisher: [1, 4] };
+        const limits: Record<string, [number, number]> = { main: [2, 5], primer: [2, 5], secondary: [2, 4], accessory: [2, 4], core: [2, 3], finisher: [1, 4] };
         const lim = limits[x.block];
         if (lim && (x.sets < lim[0] || x.sets > lim[1])) add("gym.sets-range", `${where(d)}: ${x.name} ${x.block} ${x.sets} sets`);
       }
+      for (const x of w) if (!belongsOn(kind, ex(exs, x.exerciseId))) add("gym.wrong-day", `${where(d)}: ${x.name} on a ${kind} day`);
       const seen = new Map<string, string>();
       for (const x of w) {
         const sp = ex(exs, x.exerciseId).subPattern;
         if (!sp) continue;
-        if (seen.has(sp)) add("gym.duplicate-subpattern", `${where(d)}: ${x.name} and ${seen.get(sp)} are both ${sp}`);
+        if (seen.has(sp) && !REPEATABLE.has(sp)) add("gym.duplicate-subpattern", `${where(d)}: ${x.name} and ${seen.get(sp)} are both ${sp}`);
         seen.set(sp, x.name);
       }
       if (timed && d.estMinutes > input.sessionMinutes! + 10) add("gym.session-length", `${where(d)}: ~${d.estMinutes} min over ${input.sessionMinutes}`);
@@ -188,14 +189,14 @@ export function auditProgram(result: AssembleResult, input: AssembleInput, group
         }
         for (const g of seenToday) exposure[g]++;
       }
-      const need = n >= 3 ? 2 : 1;
+      const need = 1;
       for (const g of MUSCLE_GROUPS) if (exposure[g] < need) add("coverage.group", `cycle ${w} (${n} gym days): ${g} trained ${exposure[g]}x, needs ${need}`);
       // the 25-muscle check the generator repairs itself with, run again on the finished cycle; a short session can't hold everything
       const flagged = new Set(input.limitations.map((l) => l.area));
-      const plan: PlanDay[] = days.map((d) => ({ region: "full", rows: d.exercises.map((x) => ({ e: ex(exs, x.exerciseId), block: x.block, sets: x.sets, reps: x.reps })) }));
+      const plan: PlanDay[] = days.map((d) => ({ kind: gymDayKind(input.days?.weight_room ?? n, d.dayNumber, d.template), rows: d.exercises.map((x) => ({ e: ex(exs, x.exerciseId), block: x.block, sets: x.sets, reps: x.reps })) }));
       const { total } = muscleVolume(plan);
       const big = BALANCED.map((m) => total[m]);
-      if (!deload && !timed && n >= 3 && Math.max(...big) / Math.min(...big) > MAX_GROUP_RATIO) add("coverage.balance", `cycle ${w}: ${BALANCED.map((m) => `${m} ${total[m]}`).join(", ")}`);
+      if (!deload && !timed && n >= 3 && Math.max(...big) / Math.min(...big) > MAX_GROUP_RATIO) add("coverage.balance", `cycle ${w} (${n} gym days): ${BALANCED.map((m) => `${m} ${total[m]}`).join(", ")}`);
       const issues = checkCycle(plan, {
         pool: eligiblePool(input).filter((e) => e.setting !== "field" && e.pattern !== "plyometric" && !e.loadedAreas.some((a) => flagged.has(a))),
         factor: Math.max(0.5, Math.min(1, Math.max(...days.map((d) => d.volumePct)) / 100)),
@@ -226,33 +227,8 @@ export function auditProgram(result: AssembleResult, input: AssembleInput, group
 
   // ---------------------------------------------------------------- 3. warm-ups
   if (on("warmup")) {
-    for (const d of result.days.filter((x) => !isLow(x))) {
-      const items = d.exercises.filter((x) => x.block === "warmup" && !isArmor(ex(exs, x.exerciseId)));
-      const roles = items.map((x) => ex(exs, x.exerciseId).warmupRole ?? "");
-      const kind = (r: string) => r.split("_")[0];
-      const order = ["raise", "dynamic", "mobilize", "footwork", "activate", "potentiate", "strides"];
-      const parts = new Set(roles.map(kind));
-      if (d.setting === "weight_room") {
-        for (const need of ["raise", "mobilize", "activate", "potentiate"]) if (!parts.has(need)) add("warmup.part", `${where(d)}: no ${need} item`);
-        if (items.length < 5 || items.length > 7) add("warmup.count", `${where(d)}: ${items.length} warm-up items`);
-      } else {
-        for (const need of ["raise", "dynamic", "footwork", "strides"]) if (!parts.has(need)) add("warmup.part", `${where(d)}: no ${need} item`);
-        if (items.length < 6 || items.length > 10) add("warmup.count", `${where(d)}: ${items.length} warm-up items`);
-      }
-      let last = -1;
-      for (const r of roles) {
-        const o = order.indexOf(kind(r));
-        if (o >= 0 && o < last) add("warmup.order", `${where(d)}: ${r} out of order`);
-        last = Math.max(last, o);
-      }
-      for (const x of items) {
-        const e = ex(exs, x.exerciseId);
-        if (e.pattern === "core" || e.mode === "hold" || (e.tier && e.tier !== "warmup")) add("warmup.item", `${where(d)}: ${x.name} is not a warm-up exercise`);
-        if (e.tier === undefined || e.tier === null) {
-          if (e.pattern === "core" || e.mode === "hold") continue;
-        }
-      }
-    }
+    // the warm-up is one fixed routine (warmup.ts) shown on every session; the generator never picks one
+    for (const d of result.days) for (const x of d.exercises) if (x.block === "warmup") add("warmup.row", `${where(d)}: ${x.name}`);
     for (const d of result.days) for (const x of d.exercises) if (x.block !== "warmup" && LADDER_OR_FOOTWORK_WARMUP_ONLY.test(x.name)) add("warmup.misplaced", `${where(d)}: ${x.name} outside the warm-up`);
   }
 
@@ -264,7 +240,7 @@ export function auditProgram(result: AssembleResult, input: AssembleInput, group
       for (const d of days) {
         // a Copenhagen plank in the accessory block is there for the inner thighs
         const core = working(d).filter((x) => x.block === "core" || (x.block !== "accessory" && tierOf(ex(exs, x.exerciseId)) === "core"));
-        if (!timed && (core.length < 1 || core.length > 2)) add("core.count", `${where(d)}: ${core.length} core exercises`);
+        if (!timed && (core.length < 1 || core.length > MAX_CORE)) add("core.count", `${where(d)}: ${core.length} core exercises`);
         const here = core.map((x) => ex(exs, x.exerciseId).coreCategory ?? "?");
         if (new Set(here).size !== here.length) add("core.variety", `${where(d)}: core categories repeat (${here.join(", ")})`);
         for (const c of here) cats.add(c);

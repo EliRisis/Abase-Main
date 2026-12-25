@@ -11,7 +11,7 @@ import { addDays } from "@/lib/program/periodization";
 import { groupSessions, sessionsDoneFor, type Session } from "@/lib/program/sessions";
 import { loadUserSurface, sessionShort } from "@/lib/program/surface";
 import { INTENSITY_LABEL, INTENSITY_VARIANT, PHASE_LABEL } from "@/lib/training";
-import type { MovementPattern, Tables } from "@/lib/database.types";
+import type { Tables } from "@/lib/database.types";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-type DayRow = Tables<"user_program_days"> & { user_program_day_exercises: (Tables<"user_program_day_exercises"> & { exercise: { movement_pattern: MovementPattern | null } | null })[] };
+type DayRow = Tables<"user_program_days"> & { user_program_day_exercises: (Tables<"user_program_day_exercises"> & { exercise: Pick<Tables<"exercises">, "slug" | "exercise_tier" | "sub_pattern" | "muscle_groups"> | null })[] };
 
 /** Read-only view of one archived block: what was planned and what was done, session by session. */
 export default async function ArchivedProgramPage({ params }: { params: Promise<{ id: string }> }) {
@@ -34,7 +34,7 @@ export default async function ArchivedProgramPage({ params }: { params: Promise<
   if (!program) notFound();
 
   const [{ data: raw }, { data: positions }] = await Promise.all([
-    supabase.from("user_program_days").select("*, user_program_day_exercises(*, exercise:exercises(movement_pattern))").eq("program_id", program.id).order("week_number").order("day_number"),
+    supabase.from("user_program_days").select("*, user_program_day_exercises(*, exercise:exercises(slug, exercise_tier, sub_pattern, muscle_groups))").eq("program_id", program.id).order("week_number").order("day_number"),
     supabase.from("positions").select("id, name, slug").in("id", [program.position_id, program.secondary_position_id].filter((x): x is string => !!x)),
   ]);
   const days = ((raw ?? []) as unknown as DayRow[]).map((d) => ({ ...d, rows: [...d.user_program_day_exercises].sort((a, b) => a.order_index - b.order_index) }));
@@ -52,7 +52,10 @@ export default async function ArchivedProgramPage({ params }: { params: Promise<
     targetWeight: r.target_weight != null ? Number(r.target_weight) : null,
     unit: r.weight_unit,
     note: r.rx_note,
-    pattern: r.exercise?.movement_pattern ?? null,
+    slug: r.exercise?.slug ?? null,
+    subPattern: r.exercise?.sub_pattern ?? null,
+    muscles: r.exercise?.muscle_groups ?? null,
+    tier: r.exercise?.exercise_tier ?? null,
   });
 
   const weeks = [...new Set(days.map((d) => d.week_number))];
@@ -121,7 +124,7 @@ export default async function ArchivedProgramPage({ params }: { params: Promise<
                           <SessionIcon session={s.setting} size={16} className="text-primary-text" /> {SESSION_SHORT[s.setting]}
                           {doneSet.has(s.setting) ? <span className="text-primary-text">· done</span> : null}
                         </p>
-                        <SessionExercises session={s.setting} lines={s.rows.map(line)} />
+                        <SessionExercises session={s.setting} lines={s.rows.map(line)} warmup="none" />
                       </div>
                     ))}
                   </div>

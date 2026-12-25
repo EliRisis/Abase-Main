@@ -27,7 +27,7 @@ type PlanWorkoutWithWorkout = Tables<"plan_workouts"> & {
 };
 
 type WorkoutExerciseWithExercise = Tables<"workout_exercises"> & {
-  exercise: Pick<Tables<"exercises">, "name" | "setting" | "equipment" | "movement_pattern"> | null;
+  exercise: Pick<Tables<"exercises">, "name" | "setting" | "equipment" | "movement_pattern" | "slug" | "exercise_tier" | "sub_pattern" | "muscle_groups"> | null;
 };
 
 type WeekLog = { plan_workout_id: string | null; setting: Session | null; completed_at: string | null };
@@ -130,7 +130,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const { data: todayExercises } = today?.workout
     ? ((await supabase
         .from("workout_exercises")
-        .select("*, exercise:exercises(name, setting, equipment, movement_pattern)")
+        .select("*, exercise:exercises(name, setting, equipment, movement_pattern, slug, exercise_tier, sub_pattern, muscle_groups)")
         .eq("workout_id", today.workout.id)
         .order("order_index")) as unknown as { data: WorkoutExerciseWithExercise[] | null })
     : { data: [] as WorkoutExerciseWithExercise[] };
@@ -154,7 +154,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     targetWeight: null,
     unit: "lb",
     note: a.we.notes,
-    pattern: a.we.exercise?.movement_pattern ?? null,
+    slug: a.we.exercise?.slug ?? null,
+    subPattern: a.we.exercise?.sub_pattern ?? null,
+    muscles: a.we.exercise?.muscle_groups ?? null,
+    tier: a.we.exercise?.exercise_tier ?? null,
   });
 
   return (

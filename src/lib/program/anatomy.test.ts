@@ -3,20 +3,21 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { assembleProgram, BALANCE_RANGE } from "./assembler";
+import { REPEATABLE } from "./coverage";
 import { makeInput, matrix, type FixtureContent } from "./audit";
 
 const content = JSON.parse(readFileSync(new URL("./__fixtures__/content.json", import.meta.url), "utf8")) as FixtureContent;
 const byId = new Map(content.exercises.map((e) => [e.id, e]));
 const gymDays = (r: ReturnType<typeof assembleProgram>) => r.days.filter((d) => d.setting === "weight_room" && d.intensity !== "low");
 
-test("a gym session is a recipe, not a pile: 6 to 10 working exercises with one main lift, or two on a full-body day", () => {
+test("a gym session is a recipe, not a pile: 6 to 10 working exercises with one main lift", () => {
   const input = makeInput(content, { position: "Linebacker", phase: "off_season", level: "intermediate", gym: 4, field: 3, weeks: 4 });
   for (const d of gymDays(assembleProgram(input))) {
     const n = (b: string) => d.exercises.filter((x) => x.block === b).length;
     const working = d.exercises.filter((x) => x.block !== "warmup" && x.block !== "primer").length;
     assert.ok(working >= 6 && working <= 10, `${d.template}: ${working} working exercises`);
-    assert.equal(n("main"), d.template === "full_strength" ? 2 : 1, `${d.template} main lifts`);
-    assert.ok(n("secondary") >= 1 && n("secondary") <= 3 && n("core") >= 1 && n("core") <= 2, `${d.template} blocks`);
+    assert.equal(n("main"), 1, `${d.template} main lifts`);
+    assert.ok(n("secondary") >= 1 && n("secondary") <= 3 && n("core") >= 1 && n("core") <= 3, `${d.template} blocks`);
   }
 });
 
@@ -32,7 +33,7 @@ test("only main-tier exercises are main lifts, and a ballistic lift is never one
   }
 });
 
-test("accessories are never heavy compounds and never past three sets", () => {
+test("accessories are never heavy compounds and never past four sets", () => {
   for (const c of matrix(content).slice(0, 60)) {
     for (const d of gymDays(assembleProgram(c.input))) {
       for (const x of d.exercises.filter((y) => y.block === "accessory")) {
@@ -40,7 +41,7 @@ test("accessories are never heavy compounds and never past three sets", () => {
         // the Copenhagen plank is a core exercise by library tag, but here it is the inner-thigh accessory
         assert.ok(["accessory", "secondary"].includes(e.tier ?? "") || e.slug === "copenhagen-plank", `${c.label}: ${x.name} (${e.tier}) as accessory`);
         assert.ok(!(e.mode === "loaded" && e.attrs.strength >= 7), `${c.label}: ${x.name} is a heavy lift`);
-        assert.ok(x.sets <= 3, `${c.label}: ${x.name} ${x.sets} sets`);
+        assert.ok(x.sets <= 4, `${c.label}: ${x.name} ${x.sets} sets`);
       }
     }
   }
@@ -49,14 +50,14 @@ test("accessories are never heavy compounds and never past three sets", () => {
 test("no movement appears twice in one session", () => {
   for (const c of matrix(content).slice(0, 80)) {
     for (const d of gymDays(assembleProgram(c.input))) {
-      const subs = d.exercises.map((x) => byId.get(x.exerciseId)!.subPattern).filter((s): s is string => !!s);
+      const subs = d.exercises.map((x) => byId.get(x.exerciseId)!.subPattern).filter((s): s is string => !!s && !REPEATABLE.has(s));
       assert.equal(new Set(subs).size, subs.length, `${c.label} day ${d.dayNumber}: ${subs.join(", ")}`);
     }
   }
 });
 
 test("blocks come in training order", () => {
-  const order = ["warmup", "primer", "main", "secondary", "accessory", "core", "finisher"];
+  const order = ["primer", "main", "secondary", "accessory", "core", "finisher"];
   const input = makeInput(content, { position: "Quarterback", phase: "pre_season", level: "advanced", gym: 6, field: 4, weeks: 2 });
   for (const d of assembleProgram(input).days) {
     const idx = d.exercises.map((x) => order.indexOf(x.block));

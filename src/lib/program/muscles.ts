@@ -40,6 +40,13 @@ export interface Work { direct: Muscle[]; helps: Muscle[] }
 const w = (direct: Muscle[], helps: Muscle[] = []): Work => ({ direct, helps });
 
 const BY_SUB: Record<string, Work> = {
+  // explosive moves: this only says which day they belong to, a power primer never counts as muscle work
+  h_push_throw: w(["chest"], ["front_delts", "triceps"]),
+  v_push_dynamic: w(["front_delts"], ["triceps", "quads"]),
+  hinge_swing: w(["glutes"], ["hamstrings"]),
+  hinge_clean: w(["glutes"], ["hamstrings", "upper_traps"]),
+  hinge_throw: w(["glutes"], ["hamstrings"]),
+  core_slam: w(["abs"], ["lats"]),
   squat_bilateral: w(["quads", "glutes"], ["adductors", "lower_back"]),
   squat_single: w(["quads", "glutes"], ["side_glutes"]),
   squat_press: w(["quads", "glutes"], ["adductors"]),
@@ -138,10 +145,53 @@ export function workOf(e: MuscleSource): Work {
   return { direct, helps: [...new Set(tagged.slice(1).flat())].filter((m) => !direct.includes(m)) };
 }
 
-/** Small-muscle work done right after the warm-up: it is stored with the warm-up but counts as training. */
+// ------------------------------------------------------------------ what goes with what
+/** The kind of day. A day only accepts exercises whose main muscle is on its list, so a press can't land on a back day. */
+export type DayKind = "push" | "pull" | "legs" | "upper" | "arms" | "full";
+const PUSH: Muscle[] = ["chest", "front_delts", "side_delts", "triceps", "serratus"];
+const PULL: Muscle[] = ["lats", "mid_back", "rear_delts", "biceps", "forearms", "upper_traps", "lower_traps", "rotator_cuff", "neck"];
+const LEGS: Muscle[] = ["quads", "hamstrings", "glutes", "side_glutes", "adductors", "calves", "shins", "hip_flexors", "lower_back"];
+const CORE = new Set<Muscle>(["abs", "obliques"]);
+const DAY_MUSCLES: Record<DayKind, ReadonlySet<Muscle>> = {
+  push: new Set(PUSH),
+  pull: new Set(PULL),
+  legs: new Set(LEGS),
+  upper: new Set([...PUSH, ...PULL]),
+  arms: new Set<Muscle>(["front_delts", "side_delts", "rear_delts", "biceps", "triceps", "forearms", "rotator_cuff", "upper_traps", "lower_traps", "neck", "serratus"]),
+  full: new Set(MUSCLES),
+};
+const isCore = (e: MuscleSource) => (e.subPattern?.startsWith("core") && e.slug !== "copenhagen-plank") || CORE.has(workOf(e).direct[0]);
+/** Does this exercise belong on that day? Core work goes with any day. */
+export function belongsOn(kind: DayKind, e: MuscleSource): boolean {
+  const work = workOf(e);
+  const lead = work.direct[0] ?? work.helps[0];
+  return isCore(e) || (!!lead && DAY_MUSCLES[kind].has(lead));
+}
+
+const CATEGORY: Record<Muscle, string> = {
+  chest: "Chest", lats: "Back", mid_back: "Back", quads: "Quads", hamstrings: "Hamstrings", glutes: "Glutes", abs: "Core",
+  front_delts: "Shoulders", side_delts: "Shoulders", rear_delts: "Rear shoulders", rotator_cuff: "Rotator cuff",
+  biceps: "Biceps", triceps: "Triceps", forearms: "Forearms", obliques: "Core", lower_back: "Lower back",
+  side_glutes: "Side glutes", adductors: "Inner thighs", calves: "Calves", upper_traps: "Traps", lower_traps: "Traps",
+  serratus: "Serratus", hip_flexors: "Hip flexors", shins: "Shins", neck: "Neck",
+};
+const TIER_CATEGORY: Record<string, string> = {
+  primer: "Power", plyo: "Jumps", speed: "Speed", agility: "Agility", skill: "Position skill", conditioning: "Conditioning", recovery: "Mobility", warmup: "Mobility",
+};
+/** The one word next to an exercise: "Barbell Row, Back". */
+export function categoryOf(e: MuscleSource & { tier?: string | null }): string {
+  const byTier = e.tier ? TIER_CATEGORY[e.tier] : undefined;
+  if (byTier) return byTier;
+  if (isCore(e)) return "Core";
+  const work = workOf(e);
+  const lead = work.direct[0] ?? work.helps[0];
+  return lead ? CATEGORY[lead] : "Mobility";
+}
+
+/** Small-muscle exercises that older blocks stored with the warm-up. */
 const ARMOR_SUBS = new Set(["single_leg_shin", "neck_iso", "shoulder_cuff", "shoulder_scap", "scap_lower", "hip_flexor"]);
 export const isArmor = (e: { subPattern?: string | null }): boolean => !!e.subPattern && ARMOR_SUBS.has(e.subPattern);
-/** Does this row count as training? Plain warm-up drills don't. */
+/** Does this row count as training? Warm-up drills of older blocks don't. */
 export const countsAsWork = (block: string, e: { subPattern?: string | null }): boolean => block !== "warmup" || isArmor(e);
 
 /**

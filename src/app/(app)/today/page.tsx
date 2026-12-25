@@ -68,7 +68,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const [{ data: dayRaw }, { data: positionRow }, { data: logs }, { data: checkin }, recent] = await Promise.all([
     supabase
       .from("user_program_days")
-      .select("*, user_program_day_exercises(*, exercise:exercises(slug, sub_pattern, muscle_groups, warmup_role, movement_pattern, prescription_mode, description, equipment))")
+      .select("*, user_program_day_exercises(*, exercise:exercises(slug, exercise_tier, sub_pattern, muscle_groups, warmup_role, movement_pattern, prescription_mode, description, equipment))")
       .in("id", ids),
     program.position_id ? supabase.from("positions").select("name, slug").eq("id", program.position_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("progress_logs").select("program_day_id, completed_at").eq("user_id", user.id).in("program_day_id", ids),
@@ -111,11 +111,10 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         targetWeight: t?.weight ?? (r.target_weight != null ? Number(r.target_weight) : null),
         unit: t?.unit ?? r.weight_unit,
         note: r.rx_note,
-        pattern: r.exercise?.movement_pattern as ExerciseLine["pattern"],
-        warmupRole: r.exercise?.warmup_role ?? null,
         slug: r.exercise?.slug ?? null,
         subPattern: r.exercise?.sub_pattern ?? null,
         muscles: r.exercise?.muscle_groups ?? null,
+        tier: r.exercise?.exercise_tier ?? null,
         loadReason: t && t.action !== "start" ? t.reason : null,
       };
     });

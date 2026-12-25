@@ -8,7 +8,7 @@ import type { Attribute } from "./attributes";
 export type Block = "warmup" | "primer" | "main" | "secondary" | "accessory" | "core" | "finisher";
 
 /** Working sets a gym block may carry: a main lift gets the most, an accessory the least. */
-export const GYM_BLOCK_SETS: Partial<Record<Block, [number, number]>> = { primer: [2, 4], main: [3, 5], secondary: [3, 4], accessory: [2, 3], core: [2, 3], finisher: [2, 4] };
+export const GYM_BLOCK_SETS: Partial<Record<Block, [number, number]>> = { primer: [2, 4], main: [3, 5], secondary: [3, 4], accessory: [2, 4], core: [2, 3], finisher: [2, 4] };
 
 export interface RolePrescription {
   sets: number;
@@ -160,7 +160,7 @@ function scaleSets(sets: number, ctx: RxContext): number {
 
 /** Secondary and accessory lifts are not prescribed like the main lift of the day. */
 function blockAdjust(base: Base, mode: PrescriptionMode, role: Attribute, block: Block): Base {
-  if (block === "main" || block === "warmup") return base;
+  if (block === "main") return base;
   if (block === "primer") return { ...base, sets: Math.min(base.sets, 3) };
   if (block === "core") return { ...base, sets: Math.min(3, Math.max(2, base.sets - (mode === "loaded" ? 1 : 0))) };
   if (mode === "loaded" && role === "strength") {
@@ -172,30 +172,12 @@ function blockAdjust(base: Base, mode: PrescriptionMode, role: Attribute, block:
   return base;
 }
 
-/** Warm-up items are not scaled by volume: a fixed, short dose by the part they play. */
-function warmupRx(role: string, name: string): Rx {
-  const per = /walk|clamshell|open book|skip|lunge|reach|switch|rockback|CARs/i.test(name) ? " / side" : "";
-  const part = role.split("_")[0];
-  const rx = (sets: number, reps: string, rest: number | null, note: string): Rx => ({ sets, reps, restSeconds: rest, loadPct: null, note });
-  if (part === "raise") return rx(1, /rope/i.test(name) ? "3 min" : "4 min", null, "Easy pace, build to a light sweat");
-  if (part === "mobilize") return rx(1, /inchworm/i.test(name) ? "6" : /band/i.test(name) ? "10" : `8${per || " / side"}`, null, "Smooth range, never force it");
-  if (part === "activate") return rx(1, `12${per}`, null, "Feel the target muscle working; stop short of fatigue");
-  if (part === "potentiate") return rx(2, "3", 30, "Fast and crisp, stopping far short of effort");
-  if (part === "dynamic") return rx(1, /march/i.test(name) ? "10 / side" : "20 yd", null, "Tall posture, relaxed and rhythmic");
-  if (part === "footwork") return /ladder/i.test(name) ? rx(1, "2 passes", null, "Quick light feet, eyes up") : rx(2, "10 s", 15, "Quick light feet, eyes up");
-  if (part === "strides") return /pogo/i.test(name) ? rx(2, "10", 15, "Stiff ankles, minimal ground time") : rx(2, "20 yd", 30, "Build from 70% to 90% of top speed, then walk back");
-  return rx(1, "8", null, "Easy");
-}
-
 export function prescribe(
   exercise: { mode: PrescriptionMode; name: string; warmupRole?: string | null; tier?: string | null },
   role: Attribute,
   ctx: RxContext,
   override?: RolePrescription | null,
 ): Rx {
-  if (ctx.block === "warmup" && exercise.warmupRole) return warmupRx(exercise.warmupRole, exercise.name);
-  // armor: small-muscle work stored with the warm-up
-  if (ctx.block === "warmup" && exercise.tier === "accessory") return { sets: 2, reps: exercise.mode === "hold" ? "20 s" : "12-15", restSeconds: 30, loadPct: null, note: "Light and controlled, 2 or 3 reps short of hard" };
   const table = BASE_HIGH[exercise.mode];
   let base: Base = table[role] ?? table._;
   const moderate = ctx.intensity !== "high";
@@ -211,7 +193,6 @@ export function prescribe(
 
   if (!override) base = blockAdjust(base, exercise.mode, role, ctx.block);
   let sets = scaleSets(base.sets, ctx);
-  if (ctx.block === "warmup") sets = Math.min(sets, 2);
   let loadPct = base.load ?? null;
   if (ctx.level === "beginner" && loadPct) loadPct = Math.max(30, loadPct - 5);
   if (ctx.goEasy && loadPct) loadPct = Math.max(30, loadPct - 15);
@@ -244,20 +225,21 @@ const MINUTES_PER_SET: Record<PrescriptionMode, number> = {
 };
 
 /** In the gym the block decides the pace: long rests on a main lift, accessories and core paired up. */
-const GYM_MINUTES_PER_SET: Partial<Record<Block, number>> = { primer: 1.6, main: 3, secondary: 2.25, accessory: 1.5, core: 1.25, warmup: 1 };
+const GYM_MINUTES_PER_SET: Partial<Record<Block, number>> = { primer: 1.6, main: 3, secondary: 2.25, accessory: 1.5, core: 1.25 };
 
 interface Timed { mode: PrescriptionMode; sets: number; reps: string; block?: Block }
 
 /** Unrounded minutes for one exercise. */
 export function minutesOf(i: Timed): number {
   const named = /(\d+)\s*min/.exec(i.reps);
-  if (i.mode === "steady" || (i.block === "warmup" && named)) return named ? Number(named[1]) : 10;
+  if (i.mode === "steady") return named ? Number(named[1]) : 10;
   const pace = i.block ? GYM_MINUTES_PER_SET[i.block] : undefined;
   // only weights need the longer rests; a bodyweight main lift keeps its own pace
   return i.sets * (pace !== undefined && (i.mode === "loaded" || pace < MINUTES_PER_SET[i.mode]) ? pace : MINUTES_PER_SET[i.mode]);
 }
 
-export function estimateMinutes(items: Timed[]): number {
-  const total = items.reduce((s, i) => s + minutesOf(i), 0);
+/** `extra` = minutes that are not in the list, such as the warm-up routine. */
+export function estimateMinutes(items: Timed[], extra = 0): number {
+  const total = items.reduce((s, i) => s + minutesOf(i), extra);
   return Math.min(120, Math.max(10, Math.round(total / 5) * 5));
 }

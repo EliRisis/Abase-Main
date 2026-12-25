@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { canDo, DEFAULT_EQUIPMENT, EQUIPMENT_KEYS, parseRequirements } from "../equipment";
-import { assembleProgram, validateProgram, type AssembleInput, type ExerciseInput } from "./assembler";
+import { assembleProgram, gymDayKind, validateProgram, type AssembleInput, type ExerciseInput } from "./assembler";
 import { BALANCED, muscleVolume } from "./coverage";
 import { focusLabel } from "./focus";
 import { drillDistance, prescribe } from "./prescription";
@@ -70,7 +70,7 @@ for (const gym of [2, 3, 4, 5, 6]) {
   test(`${gym} gym days: muscle groups stay in proportion over a cycle`, () => {
     const result = assembleProgram(input({ days: { weight_room: gym, field: 3 } }));
     const days = result.days.filter((d) => d.weekNumber === 1 && d.setting === "weight_room" && d.intensity !== "low");
-    const { total } = muscleVolume(days.map((d) => ({ region: "full", rows: d.exercises.map((x) => ({ e: byId.get(x.exerciseId)!, block: x.block, sets: x.sets, reps: x.reps })) })));
+    const { total } = muscleVolume(days.map((d) => ({ kind: gymDayKind(gym, d.dayNumber, d.template), rows: d.exercises.map((x) => ({ e: byId.get(x.exerciseId)!, block: x.block, sets: x.sets, reps: x.reps })) })));
     // no big muscle gets more than 2.5x another
     const vals = BALANCED.map((m) => total[m]);
     assert.ok(Math.min(...vals) > 0 && Math.max(...vals) / Math.min(...vals) <= 2.5, BALANCED.map((m) => `${m} ${total[m]}`).join(", "));
@@ -125,7 +125,7 @@ for (const [label, equipment] of [
       const result = assembleProgram(cfg);
       for (const d of result.days) {
         for (const x of d.exercises) assert.ok(canDo(requiresOf.get(x.exerciseId)!, have), `${x.name} needs ${requiresOf.get(x.exerciseId)}`);
-        if (d.intensity !== "low") assert.ok(d.exercises.length >= 6, `${days} days, ${d.setting} day ${d.dayNumber} of cycle ${d.weekNumber}: ${d.exercises.length} exercises`);
+        if (d.intensity !== "low") assert.ok(d.exercises.length >= (d.setting === "field" ? 4 : 6), `${days} days, ${d.setting} day ${d.dayNumber} of cycle ${d.weekNumber}: ${d.exercises.length} exercises`);
       }
       assert.deepEqual(validateProgram(result, cfg).filter((v) => ["equipment", "empty-session", "day-count", "wrong-track"].includes(v.rule)), []);
     }

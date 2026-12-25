@@ -100,7 +100,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
   // the current cycle of each track and everything after it
   const { data: blockRaw } = await supabase
     .from("user_program_days")
-    .select("*, user_program_day_exercises(*, exercise:exercises(slug, sub_pattern, muscle_groups, warmup_role, movement_pattern, prescription_mode, description, equipment))")
+    .select("*, user_program_day_exercises(*, exercise:exercises(slug, exercise_tier, sub_pattern, muscle_groups, warmup_role, movement_pattern, prescription_mode, description, equipment))")
     .eq("program_id", program.id)
     .gte("week_number", Math.min(program.gym_cycle, program.field_cycle))
     .order("week_number")
@@ -135,11 +135,10 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
     targetWeight: r.target_weight != null ? Number(r.target_weight) : null,
     unit: r.weight_unit,
     note: r.rx_note,
-    pattern: r.exercise?.movement_pattern as ExerciseLine["pattern"],
-    warmupRole: r.exercise?.warmup_role ?? null,
     slug: r.exercise?.slug ?? null,
     subPattern: r.exercise?.sub_pattern ?? null,
     muscles: r.exercise?.muscle_groups ?? null,
+    tier: r.exercise?.exercise_tier ?? null,
   });
 
   const { data: userPlan } = await supabase.from("user_plans").select("id, plan:plans(name)").eq("user_id", user.id).eq("status", "active").maybeSingle();
@@ -194,7 +193,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
           <div className="flex flex-col gap-section border-t border-border p-card-sm">
             {d.note && <p className="text-caption text-muted">{d.note}</p>}
             {d.why_note && <WhyNote position={positionName} text={d.why_note} />}
-            <SessionExercises session={track} lines={lines} />
+            <SessionExercises session={track} lines={lines} warmup="closed" />
           </div>
         </details>
       );

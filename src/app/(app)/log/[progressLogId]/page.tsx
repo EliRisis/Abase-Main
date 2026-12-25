@@ -3,12 +3,13 @@ import Link from "next/link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
 import { notFound, redirect } from "next/navigation";
 import { SessionIcon } from "@/components/session/session-ui";
-import { TrainsLine } from "@/components/session/session-exercises";
+import { TrainsLine, WarmupRoutine } from "@/components/session/session-exercises";
 import { CompleteAllButton } from "@/components/workout/complete-all-button";
 import { ExerciseLogger, type LoggerSet } from "@/components/workout/exercise-logger";
 import { FieldLogger } from "@/components/workout/field-logger";
 import { FinishWorkoutButton } from "@/components/workout/finish-workout-button";
 import { RecoveryLogger } from "@/components/workout/recovery-logger";
+import { categoryOf } from "@/lib/program/muscles";
 import { parseRepRange } from "@/lib/program/overload";
 import { fieldSpec, type Session } from "@/lib/program/sessions";
 import { loadUserSurface, sessionHint, sessionLabel, surfaceWord } from "@/lib/program/surface";
@@ -37,9 +38,9 @@ type ProgressLogWithWorkout = Tables<"progress_logs"> & {
   workout: Pick<Tables<"workouts">, "id" | "name" | "description" | "estimated_minutes" | "why_note"> | null;
   day: Pick<Tables<"user_program_days">, "id" | "title" | "why_note" | "est_minutes" | "note"> | null;
 };
-type ExerciseMeta = { id: string; name: string; prescription_mode: PrescriptionMode; setting: TrainingSetting; slug: string; sub_pattern: string | null; muscle_groups: string[] } | null;
+type ExerciseMeta = { id: string; name: string; prescription_mode: PrescriptionMode; setting: TrainingSetting; slug: string; exercise_tier: string | null; sub_pattern: string | null; muscle_groups: string[] } | null;
 type SetLog = Tables<"exercise_logs">;
-const whatOf = (e: ExerciseMeta) => ({ slug: e?.slug ?? null, subPattern: e?.sub_pattern ?? null, muscles: e?.muscle_groups ?? [] });
+const whatOf = (e: ExerciseMeta) => ({ slug: e?.slug ?? null, subPattern: e?.sub_pattern ?? null, muscles: e?.muscle_groups ?? [], tier: e?.exercise_tier ?? null });
 
 interface Card {
   key: string;
@@ -53,13 +54,11 @@ interface Card {
   unit: string;
   mode: PrescriptionMode | null;
   session: Session;
-  what: { slug: string | null; subPattern: string | null; muscles: string[] };
+  what: { slug: string | null; subPattern: string | null; muscles: string[]; tier: string | null };
   /** warmup / primer / main / secondary / accessory / core / finisher; null for module workouts, which have no blocks. */
   block: string | null;
   logs: SetLog[];
 }
-
-const BLOCK_LABEL: Record<string, string> = { warmup: "Warm-up", primer: "Power primer", main: "Main", secondary: "Secondary", accessory: "Accessory", core: "Core", finisher: "Finisher" };
 
 export default async function LogWorkoutPage({ params }: { params: Promise<{ progressLogId: string }> }) {
   const { progressLogId } = await params;
@@ -99,7 +98,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
   if (isProgramSession) {
     const { data: rows } = await supabase
       .from("user_program_day_exercises")
-      .select("*, exercise:exercises(id, name, prescription_mode, setting, slug, sub_pattern, muscle_groups)")
+      .select("*, exercise:exercises(id, name, prescription_mode, setting, slug, exercise_tier, sub_pattern, muscle_groups)")
       .eq("program_day_id", progressLog.day!.id)
       .order("order_index");
     cards = (rows ?? []).map((r) => ({
@@ -121,7 +120,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
   } else {
     const { data: workoutExercises } = await supabase
       .from("workout_exercises")
-      .select("*, exercise:exercises(id, name, prescription_mode, setting, slug, sub_pattern, muscle_groups)")
+      .select("*, exercise:exercises(id, name, prescription_mode, setting, slug, exercise_tier, sub_pattern, muscle_groups)")
       .eq("workout_id", progressLog.workout!.id)
       .order("order_index");
     cards = (workoutExercises ?? []).map((we) => {
@@ -171,13 +170,6 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
   const SESSION_LABEL = sessionLabel(surface);
   const SESSION_HINT = sessionHint(surface);
   const remaining = logs.filter((l) => !l.completed).length;
-  // Miller's law: no unbroken list over 7. Program sessions group by block, in the order the blocks appear.
-  const groups: { block: string | null; cards: Card[] }[] = [];
-  for (const c of cards) {
-    const last = groups[groups.length - 1];
-    if (last && last.block === c.block) last.cards.push(c);
-    else groups.push({ block: c.block, cards: [c] });
-  }
   const finishLabel = session === "weight_room" ? "Finish weight room" : session === "field" ? `Finish ${surfaceWord(surface).toLowerCase()} session` : "Finish recovery";
 
   return (
@@ -220,13 +212,12 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
             : "Tick each round. Nothing to enter, keep it easy."}
       </p>
 
+      {isProgramSession && session !== "recovery" && cards.some((c) => categoryOf(c.what) !== "Mobility") && <WarmupRoutine session={session} />}
+
       {session !== "field" && <CompleteAllButton progressLogId={progressLog.id} remaining={remaining} />}
 
-      <div className="flex flex-col gap-page">
-        {groups.map((g) => (
-          <section key={g.block ?? "all"} className="flex flex-col gap-section" aria-label={g.block ? BLOCK_LABEL[g.block] ?? g.block : undefined}>
-            {g.block && <h2 className="text-label text-muted">{BLOCK_LABEL[g.block] ?? g.block}</h2>}
-            {g.cards.map((c) => {
+      <div className="flex flex-col gap-section">
+            {cards.map((c) => {
               const range = parseRepRange(c.reps);
               const prev = c.exerciseId ? last.get(c.exerciseId) : undefined;
               const loaded = c.mode === "loaded" || c.logs.some((l) => l.weight != null);
@@ -238,7 +229,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
                   <FieldLogger
                     key={`${c.key}:${ticked}`}
                     name={c.name}
-                    nested={!!g.block}
+                    category={categoryOf(c.what)}
                     spec={spec}
                     restSeconds={c.rest}
                     note={c.note}
@@ -252,7 +243,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
                   <RecoveryLogger
                     key={`${c.key}:${ticked}`}
                     name={c.name}
-                    nested={!!g.block}
+                    category={categoryOf(c.what)}
                     prescription={`${c.sets} × ${c.reps}`}
                     note={c.note}
                     sets={c.logs.map((l) => ({ id: l.id, setNumber: l.set_number, completed: l.completed }))}
@@ -270,7 +261,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
               return (
                 <ExerciseLogger
                   key={`${c.key}:${ticked}`}
-                  nested={!!g.block}
+                  category={categoryOf(c.what)}
                   name={c.name}
                   prescription={`${c.sets} sets × ${c.reps}${c.target ? ` @ ${c.target} ${c.unit}` : ""}`}
                   note={c.note}
@@ -289,8 +280,6 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
                 />
               );
             })}
-          </section>
-        ))}
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background p-card-sm safe-bottom sm:sticky sm:border-t-0 sm:bg-transparent sm:p-0">
