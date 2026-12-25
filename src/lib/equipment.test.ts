@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { Constants } from "./database.types.generated";
 import { loadKind } from "./equipment";
 
 const { exercises } = JSON.parse(readFileSync(new URL("./program/__fixtures__/content.json", import.meta.url), "utf8")) as {
-  exercises: { name: string; mode: string; requires: string[]; setting: string }[];
+  exercises: { name: string; mode: string; requires: string[]; setting: string; loadedAreas: string[] }[];
 };
 const kindOf = (name: string) => {
   const e = exercises.find((x) => x.name === name);
@@ -22,4 +23,9 @@ test("only true bodyweight exercises are called bodyweight", () => {
 test("nothing named after a weight is called bodyweight", () => {
   const wrong = exercises.filter((e) => /dumbbell|barbell|kettlebell|cable|machine|landmine|trap bar|medicine ball|med ball/i.test(e.name) && loadKind(e.mode, e.requires) !== "weight");
   assert.deepEqual(wrong.map((e) => e.name), []);
+});
+
+test("every stressed body area is one the database knows, so go-easy flags work", () => {
+  const known = new Set<string>(Constants.public.Enums.limitation_body_area);
+  assert.deepEqual(exercises.filter((e) => e.loadedAreas.some((a) => !known.has(a))).map((e) => e.name), []);
 });
