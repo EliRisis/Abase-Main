@@ -9,6 +9,7 @@ import { CompleteAllButton } from "@/components/workout/complete-all-button";
 import { ExerciseLogger, type LoggerSet } from "@/components/workout/exercise-logger";
 import { FieldLogger } from "@/components/workout/field-logger";
 import { FinishWorkoutButton } from "@/components/workout/finish-workout-button";
+import { RestBar, RestTimerProvider } from "@/components/workout/rest-timer";
 import { RecoveryLogger } from "@/components/workout/recovery-logger";
 import { categoryOf } from "@/lib/program/muscles";
 import { parseRepRange } from "@/lib/program/overload";
@@ -184,7 +185,8 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
   const finishLabel = session === "weight_room" ? "Finish weight room" : session === "field" ? `Finish ${surfaceWord(surface).toLowerCase()} session` : "Finish recovery";
 
   return (
-    <div className="flex flex-col gap-page pb-28">
+    <RestTimerProvider openSets={cards.flatMap((c) => c.logs.filter((l) => !l.completed).map((l) => l.id))}>
+    <div className="flex flex-col gap-page pb-44">
       <Breadcrumbs items={[{ label: "Today", href: isProgramSession ? "/today" : "/dashboard?view=module" }, { label: title }]} className="-mb-3" />
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-start gap-3">
@@ -217,7 +219,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
 
       <p className="-mt-2 text-caption text-muted">
         {session === "weight_room"
-          ? "Weights are filled in from your plan and your last session. Tick each set when it's done and only change a number when yours was different."
+          ? "Weights are filled in from your plan and your last session. Tick each set when it's done and only change a number when yours was different. Your rest clock starts when you tick."
           : session === "field"
             ? "Tick each rep as you finish it. Type your time on timed runs and Abase keeps your best. The rest clock starts when you tick."
             : "Tick each round. Nothing to enter, keep it easy."}
@@ -296,9 +298,11 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
 
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background p-card-sm safe-bottom sm:sticky sm:border-t-0 sm:bg-transparent sm:p-0">
         <div className="mx-auto max-w-5xl">
+          <RestBar />
           <FinishWorkoutButton progressLogId={progressLog.id} label={finishLabel} />
         </div>
       </div>
     </div>
+    </RestTimerProvider>
   );
 }

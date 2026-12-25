@@ -2,9 +2,10 @@
 
 import { ExerciseName } from "@/components/session/session-exercises";
 import { Check, Clock } from "@/components/icons";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { updateSetAction } from "@/app/(app)/log/[progressLogId]/actions";
+import { useRestTimer } from "@/components/workout/rest-timer";
 import { clock, type FieldSpec } from "@/lib/program/sessions";
 import { parseTime } from "@/lib/parse-input";
 import { cn } from "@/lib/utils";
@@ -20,7 +21,7 @@ const UNIT_LABEL = { yd: "yd", m: "m", s: "sec", min: "min" } as const;
 
 /**
  * Field logging is distance / time / rest first: one big tile per rep, a stopwatch-style time box for
- * distance work, and a rest countdown that starts as soon as a rep is ticked.
+ * distance work, and the shared rest clock that starts as soon as a rep is ticked.
  */
 export function FieldLogger({
   name,
@@ -41,20 +42,8 @@ export function FieldLogger({
   sets: FieldSet[];
 }) {
   const [sets, setSets] = useState(initial);
-  const [rest, setRest] = useState<number | null>(null);
+  const timer = useRestTimer();
   const [text, setText] = useState<Record<string, string>>(() => Object.fromEntries(initial.map((s) => [s.id, s.resultSeconds != null ? String(s.resultSeconds) : ""])));
-  const running = rest !== null && rest > 0;
-
-  useEffect(() => {
-    if (!running) return;
-    const t = setInterval(() => setRest((r) => (r === null ? null : r - 1)), 1000);
-    return () => clearInterval(t);
-  }, [running]);
-  useEffect(() => {
-    if (rest !== 0) return;
-    const t = setTimeout(() => setRest(null), 1200);
-    return () => clearTimeout(t);
-  }, [rest]);
 
   // Accepts 4.62, 4.62s, 0:04.62, 4,62 ... (see parse-input). Blank or unreadable means "no time".
   const parse = (id: string): number | null => {
@@ -66,11 +55,12 @@ export function FieldLogger({
     const next = !s.completed;
     const time = spec.timed ? parse(s.id) : null;
     setSets((prev) => prev.map((x) => (x.id === s.id ? { ...x, completed: next, resultSeconds: time } : x)));
-    if (next && restSeconds && sets.some((x) => x.id !== s.id && !x.completed)) setRest(restSeconds);
-    if (!next) setRest(null);
+    if (next) timer.tick(s.id, restSeconds);
+    else timer.untick(s.id);
     void updateSetAction(s.id, next ? { completed: true, resultSeconds: time } : { completed: false }).catch(() => {
       toast.error("Couldn't save that rep. Check your connection.");
       setSets((prev) => prev.map((x) => (x.id === s.id ? { ...x, completed: !next } : x)));
+      if (next) timer.untick(s.id);
     });
   }
 
@@ -125,23 +115,6 @@ export function FieldLogger({
               <Clock size={12} strokeWidth={3} /> Rest {clock(restSeconds)}
             </span>
           ) : null}
-        </div>
-      )}
-
-      {rest !== null && (
-        <div className="border-b border-border bg-primary px-card-sm py-3 text-primary-foreground" role="timer" aria-live="off">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-label-sm">{rest > 0 ? "Rest" : "Go"}</p>
-              <p className="text-stat-xl">{rest > 0 ? clock(rest) : "GO"}</p>
-            </div>
-            <button type="button" onClick={() => setRest(null)} className="press hit-44 border-2 border-primary-foreground px-4 py-2 text-label">
-              Skip
-            </button>
-          </div>
-          <div className="mt-2 h-1.5 bg-primary-foreground/25">
-            <div className="h-full bg-primary-foreground transition-[width] duration-1000 ease-linear" style={{ width: `${restSeconds ? (Math.max(rest, 0) / restSeconds) * 100 : 0}%` }} />
-          </div>
         </div>
       )}
 
