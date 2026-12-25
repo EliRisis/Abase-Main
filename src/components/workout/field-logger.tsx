@@ -28,6 +28,7 @@ export function FieldLogger({
   category,
   spec,
   restSeconds,
+  how,
   note,
   best,
   sets: initial,
@@ -36,6 +37,8 @@ export function FieldLogger({
   category?: string;
   spec: FieldSpec;
   restSeconds: number | null;
+  /** How to do the drill, alone. */
+  how: string | null;
   note: string | null;
   /** Fastest time this athlete has logged for this drill before, in seconds. */
   best: number | null;
@@ -86,6 +89,7 @@ export function FieldLogger({
       <div className="lane-stripes flex items-start justify-between gap-3 border-b border-border px-card-sm py-3">
         <div className="min-w-0">
           <h2 className="text-heading">{category ? <ExerciseName name={name} category={category} /> : name}</h2>
+          {how && <p className="mt-1 text-body text-muted">{how}</p>}
           {note && <p className="mt-1 text-caption text-muted">{note}</p>}
         </div>
         <div className="shrink-0 text-right">
@@ -98,7 +102,7 @@ export function FieldLogger({
             <div className="text-title leading-none">{spec.label}</div>
           )}
           <div className="text-label-sm mt-1 text-muted">
-            {done}/{sets.length} reps
+            {done}/{sets.length} {spec.amount ? "reps" : "sets"}
           </div>
         </div>
       </div>

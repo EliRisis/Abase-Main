@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { assembleProgram, BALANCE_RANGE } from "./assembler";
 import { REPEATABLE } from "./coverage";
 import { makeInput, matrix, type FixtureContent } from "./audit";
+import { fieldRank } from "./field";
 
 const content = JSON.parse(readFileSync(new URL("./__fixtures__/content.json", import.meta.url), "utf8")) as FixtureContent;
 const byId = new Map(content.exercises.map((e) => [e.id, e]));
@@ -60,7 +61,9 @@ test("blocks come in training order", () => {
   const order = ["primer", "main", "secondary", "accessory", "core", "finisher"];
   const input = makeInput(content, { position: "Quarterback", phase: "pre_season", level: "advanced", gym: 6, field: 4, weeks: 2 });
   for (const d of assembleProgram(input).days) {
-    const idx = d.exercises.map((x) => order.indexOf(x.block));
+    // a field day is ordered by what the drill is, not by block: its conditioning comes last even when it is the point of the day
+    const field = d.setting === "field" && d.intensity !== "low";
+    const idx = d.exercises.map((x) => (field ? fieldRank(byId.get(x.exerciseId)!.tier) : order.indexOf(x.block)));
     assert.deepEqual(idx, [...idx].sort((a, b) => a - b), `${d.setting} day ${d.dayNumber}`);
   }
 });

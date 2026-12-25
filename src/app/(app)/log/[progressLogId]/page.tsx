@@ -13,6 +13,7 @@ import { RestBar, RestTimerProvider } from "@/components/workout/rest-timer";
 import { RecoveryLogger } from "@/components/workout/recovery-logger";
 import { categoryOf } from "@/lib/program/muscles";
 import { parseRepRange } from "@/lib/program/overload";
+import { howTo } from "@/lib/program/field";
 import { fieldSpec, type Session } from "@/lib/program/sessions";
 import { loadUserSurface, sessionHint, sessionLabel, surfaceWord } from "@/lib/program/surface";
 import { lastLogged } from "@/lib/program/service";
@@ -246,6 +247,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
                     category={categoryOf(c.what)}
                     spec={spec}
                     restSeconds={c.rest}
+                    how={howTo(c.what.slug)}
                     note={c.note}
                     best={c.exerciseId ? (best.get(c.exerciseId) ?? null) : null}
                     sets={c.logs.map((l) => ({ id: l.id, setNumber: l.set_number, completed: l.completed, resultSeconds: l.result_seconds != null ? Number(l.result_seconds) : null }))}

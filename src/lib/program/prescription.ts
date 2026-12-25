@@ -4,6 +4,7 @@
 // conditioning slot. Admin-defined per-(exercise, role) rows override the defaults.
 import type { ExperienceLevel, IntensityLevel, PrescriptionMode } from "../database.types";
 import type { Attribute } from "./attributes";
+import { drillPlan } from "./field";
 
 export type Block = "warmup" | "primer" | "main" | "secondary" | "accessory" | "core" | "finisher";
 
@@ -33,6 +34,8 @@ export interface RxContext {
   goEasy?: boolean;
   /** This role is one of the athlete's "extra focus" areas: one more set on main and secondary work. */
   focus?: boolean;
+  /** Conditioning is dosed for the sport: a lineman rests like between plays, a midfielder barely does. */
+  who?: { positionSlug?: string; sportSlug?: string };
 }
 
 interface Base {
@@ -146,6 +149,8 @@ function tempoCue(tempo: string | null): string | null {
   return tempo;
 }
 
+const GO_EASY = "you flagged an area this loads, so go lighter and stop well short of discomfort";
+
 /** Sets-only scaling used for volume, level and go-easy. Never below 1 (2 for main lifts unless heavily cut). */
 function scaleSets(sets: number, ctx: RxContext): number {
   let s = sets;
@@ -173,7 +178,7 @@ function blockAdjust(base: Base, mode: PrescriptionMode, role: Attribute, block:
 }
 
 export function prescribe(
-  exercise: { mode: PrescriptionMode; name: string; warmupRole?: string | null; tier?: string | null },
+  exercise: { mode: PrescriptionMode; name: string; slug?: string | null; warmupRole?: string | null; tier?: string | null },
   role: Attribute,
   ctx: RxContext,
   override?: RolePrescription | null,
@@ -181,6 +186,21 @@ export function prescribe(
   const table = BASE_HIGH[exercise.mode];
   let base: Base = table[role] ?? table._;
   const moderate = ctx.intensity !== "high";
+
+  // field and court drills carry their own distance, sets and rest (field.ts); their how-to line replaces the general cue
+  const plan = override ? null : drillPlan(exercise.slug, role, ctx.who);
+  if (plan) {
+    const pace = plan.kind === "start" || plan.kind === "top" || plan.kind === "cut";
+    // conditioning that finishes another day stays short; on its own day it gets every set
+    const full = ctx.block === "finisher" && plan.sets > 4 ? plan.sets - 2 : plan.sets;
+    const sets = moderate && full > 2 ? full - (plan.kind === "skill" ? 0 : 1) : full;
+    const parts = [moderate && pace ? "At about 90 percent effort today" : null, ctx.goEasy ? GO_EASY : null].filter(Boolean);
+    return {
+      // one run-through is never worth setting up for, except a steady run or a flagged area
+      sets: plan.sets === 1 ? 1 : ctx.intensity === "low" ? Math.min(2, scaleSets(sets, ctx)) : ctx.goEasy ? scaleSets(sets, ctx) : Math.max(2, scaleSets(sets, ctx)),
+      reps: plan.dose, restSeconds: plan.rest, loadPct: null, note: parts.length ? parts.join(" · ") : null,
+    };
+  }
 
   if (override) {
     base = { sets: override.sets, reps: override.reps, rest: base.rest ?? null, load: override.loadPct ?? undefined, cue: tempoCue(override.tempo) ?? base.cue };
@@ -207,7 +227,7 @@ export function prescribe(
   const parts: string[] = [];
   parts.push(base.cue ?? CUE[role]);
   if (loadPct && exercise.mode === "loaded") parts.push(`about ${loadPct}% of your max`);
-  if (ctx.goEasy) parts.push("you flagged an area this loads, so go lighter and stop well short of discomfort");
+  if (ctx.goEasy) parts.push(GO_EASY);
   const note = parts.join(" · ").slice(0, 200);
 
   return { sets, reps, restSeconds: base.rest ?? null, loadPct, note };
@@ -227,12 +247,17 @@ const MINUTES_PER_SET: Record<PrescriptionMode, number> = {
 /** In the gym the block decides the pace: long rests on a main lift, accessories and core paired up. */
 const GYM_MINUTES_PER_SET: Partial<Record<Block, number>> = { primer: 1.6, main: 3, secondary: 2.25, accessory: 1.5, core: 1.25 };
 
-interface Timed { mode: PrescriptionMode; sets: number; reps: string; block?: Block }
+/** Doing one set of a field drill and getting back to the start. */
+const WORK_SECONDS = 20;
+
+interface Timed { mode: PrescriptionMode; sets: number; reps: string; block?: Block; /** Field and court work: the rest is most of the time. */ restSeconds?: number | null }
 
 /** Unrounded minutes for one exercise. */
 export function minutesOf(i: Timed): number {
   const named = /(\d+)\s*min/.exec(i.reps);
   if (i.mode === "steady") return named ? Number(named[1]) : 10;
+  if (i.restSeconds) return (i.sets * (i.restSeconds + WORK_SECONDS)) / 60;
+  if (i.mode === "drill" && named) return i.sets * Number(named[1]);
   const pace = i.block ? GYM_MINUTES_PER_SET[i.block] : undefined;
   // only weights need the longer rests; a bodyweight main lift keeps its own pace
   return i.sets * (pace !== undefined && (i.mode === "loaded" || pace < MINUTES_PER_SET[i.mode]) ? pace : MINUTES_PER_SET[i.mode]);

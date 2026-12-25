@@ -1,5 +1,5 @@
 ABASE PROGRAM AUDIT   groups: anatomy, coverage, warmup, core, court, field
-exercises in library: 316, positions: 14
+exercises in library: 327, positions: 14
 
 MATRIX: 504 programs (14 positions x 4 phases x 3 levels x 3 equipment profiles, day counts rotated), 4 cycles each
 VIOLATIONS: 0
@@ -47,26 +47,27 @@ GYM DAY 3: Legs [lower_strength, moderate, ~60 min]
   CORE      Hanging Knee Raise                 3 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
   CORE      Dumbbell Plank Row                 2 x 8-10                rest 1:30  (Controlled reps, full rest between sets · about 70% of your )
 
-FIELD DAY 1: Linear Speed and Power [speed, high, ~30 min]
-  MAIN      Flying 30                          5 x 30 yd               rest 1:30  (Full recovery between reps so every rep is at top speed)
-  MAIN      10-Yard Acceleration               5 x 10 yd               rest 1:30  (Full recovery between reps so every rep is at top speed)
-  SECONDARY Box Jump                           4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
-  SECONDARY Standing Triple Jump               4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
-  ACCESSORY Three-Step Drop Footwork           2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+FIELD DAY 1: Speed and Position Work [speed, high, ~40 min]
+  MAIN      10-Yard Acceleration               4 x 10 yd               rest 2:00
+  MAIN      20-Yard Sprint                     4 x 20 yd               rest 2:00
+  SECONDARY Broad Jump                         4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Rollout and Set Footwork           3 x 10 yd               rest 1:00
+  ACCESSORY Three-Step Drop Footwork           3 x 5 drops             rest 1:00
 
-FIELD DAY 2: Conditioning and Change of Direction [conditioning, moderate, ~20 min]
-  MAIN      Suicide Ladder Run                 5 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
-  SECONDARY Cone Shuttle (5-10-5)              4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
-  ACCESSORY Five-Step Drop Footwork            2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
-  ACCESSORY Pocket Slide Drill                 2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+FIELD DAY 2: Position Work and Conditioning [conditioning, moderate, ~30 min]
+  SECONDARY Deceleration Stick                 3 x 10 yd               rest 1:30  (At about 90 percent effort today)
+  SECONDARY Lateral Bound                      3 x 5                   rest 1:15  (Crisp and submaximal: every rep fast and clean)
+  ACCESSORY Climb and Escape Sprint            3 x 15 yd               rest 1:00
+  ACCESSORY Five-Step Drop Footwork            3 x 5 drops             rest 1:00
+  MAIN      Play Bursts                        7 x 10 yd               rest 0:30
 
-FIELD DAY 3: Change of Direction and Conditioning [agility, moderate, ~25 min]
-  MAIN      5-0-5 Turn Drill                   4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
-  MAIN      T-Drill                            4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
-  SECONDARY Single-Leg Hop Matrix              2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
-  SECONDARY Hexagon Hops                       2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
-  ACCESSORY Three-Step Drop Footwork           2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
-  FINISHER  Rowing Intervals                   4 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+FIELD DAY 3: Cutting and Position Work [agility, moderate, ~30 min]
+  MAIN      Box Drill                          3 x 20 yd               rest 1:30  (At about 90 percent effort today)
+  MAIN      W-Drill                            3 x 25 yd               rest 1:30  (At about 90 percent effort today)
+  SECONDARY Hop and Stick                      2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
+  ACCESSORY Pocket Slide Drill                 3 x 10 s                rest 1:00
+  ACCESSORY Hitch and Reset Footwork           3 x 5 drops             rest 1:00
+  FINISHER  30-Meter Repeat Sprints            3 x 30 m                rest 0:40
 
 ==============================================================================
 Center (basketball), 3 gym days, 5 field days
@@ -106,15 +107,14 @@ GYM DAY 3: Legs [lower_strength, moderate, ~65 min]
   CORE      Hanging Knee Raise                 3 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
   CORE      Dumbbell Plank Row                 2 x 8-10                rest 1:30  (Controlled reps, full rest between sets · about 70% of your )
 
-COURT DAY 1: Linear Speed and Power [speed, moderate, ~30 min]
-  MAIN      Half-Court Flying Sprint           4 x 1 rep               rest 1:15  (Smooth acceleration at about 90% effort)
-  MAIN      In-and-Out Sprint                  4 x 20 yd               rest 1:15  (Smooth acceleration at about 90% effort)
-  SECONDARY Med Ball Step-Behind Throw         3 x 5                   rest 1:15  (Crisp and submaximal: every rep fast and clean)
-  SECONDARY Lateral Bound                      3 x 5                   rest 1:15  (Crisp and submaximal: every rep fast and clean)
-  ACCESSORY Jab-Step Drive Start               2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
-  FINISHER  Rowing Intervals                   4 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+COURT DAY 1: Speed and Position Work [speed, moderate, ~30 min]
+  MAIN      10-Yard Acceleration               3 x 10 yd               rest 2:00  (At about 90 percent effort today)
+  MAIN      Half-Court Flying Sprint           2 x 15 yd               rest 3:00  (At about 90 percent effort today)
+  SECONDARY Seated Box Jump                    3 x 5                   rest 1:15  (Crisp and submaximal: every rep fast and clean)
+  ACCESSORY Rim Run and Seal Drill             3 x 25 yd               rest 1:00
+  ACCESSORY Jab-Step Drive Start               3 x 5 each side         rest 1:00
 
-COURT DAY 2: Mobility and Coordination [recovery, low, ~25 min]
+COURT DAY 2: Mobility and Coordination [recovery, low, ~10 min]
   MAIN      World's Greatest Stretch           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
   MAIN      90/90 Hip Switch                   2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
   MAIN      Thoracic Open Book                 2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
@@ -123,26 +123,27 @@ COURT DAY 2: Mobility and Coordination [recovery, low, ~25 min]
   SECONDARY Hurdle Mobility Walk               2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
   ACCESSORY Dead Bug                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
 
-COURT DAY 3: Power and Linear Speed [power, high, ~35 min]
-  MAIN      Standing Triple Jump               4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+COURT DAY 3: Jumps and Position Work [power, high, ~35 min]
+  MAIN      Band-Resisted Court Sprint         4 x 15 yd               rest 2:00
+  MAIN      Tuck Jump                          4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
   MAIN      Box Jump                           4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
-  SECONDARY 20-Yard Sprint                     5 x 20 yd               rest 1:30  (Full recovery between reps so every rep is at top speed)
-  SECONDARY Med Ball Overhead Backward Toss    4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
-  ACCESSORY Closeout Drill                     2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Defensive Slide Drill              3 x 15 yd               rest 1:00
+  ACCESSORY Closeout Drill                     3 x 5 reps              rest 1:00
 
-COURT DAY 4: Conditioning and Change of Direction [conditioning, moderate, ~20 min]
-  MAIN      Suicide Ladder Run                 5 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
-  SECONDARY Cone Shuttle (5-10-5)              4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
-  ACCESSORY Rim Run and Seal Drill             2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
-  ACCESSORY Defensive Slide Drill              2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+COURT DAY 4: Position Work and Conditioning [conditioning, moderate, ~25 min]
+  SECONDARY Lateral Shuffle and Sprint         3 x 15 yd               rest 1:30  (At about 90 percent effort today)
+  SECONDARY Vertical Pogo Series               3 x 5                   rest 1:15  (Crisp and submaximal: every rep fast and clean)
+  ACCESSORY Jab-Step Drive Start               3 x 5 each side         rest 1:00
+  ACCESSORY Rim Run and Seal Drill             3 x 25 yd               rest 1:00
+  MAIN      Court Repeat Sprints               5 x 30 yd               rest 0:30
 
-COURT DAY 5: Change of Direction and Conditioning [agility, moderate, ~30 min]
-  MAIN      Crossover Step and Go              4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
-  MAIN      5-0-5 Turn Drill                   4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
+COURT DAY 5: Cutting and Position Work [agility, moderate, ~30 min]
+  MAIN      Deceleration Stick                 3 x 10 yd               rest 1:30  (At about 90 percent effort today)
+  MAIN      Box Drill                          3 x 20 yd               rest 1:30  (At about 90 percent effort today)
   SECONDARY Lateral Mini Hurdle Hop            2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
-  SECONDARY Hexagon Hops                       2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
-  ACCESSORY Court Line Sprints                 2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
-  FINISHER  Court Width Gassers                4 x 1 rep               rest 0:45  (Keep the rest short and keep moving)
+  ACCESSORY Rim Run and Seal Drill             3 x 25 yd               rest 1:00
+  ACCESSORY Jab-Step Drive Start               3 x 5 each side         rest 1:00
+  FINISHER  Court Width Gassers                3 x 65 yd               rest 1:15
 
 ==============================================================================
 Midfielder (soccer), 4 gym days, 3 field days
@@ -192,25 +193,27 @@ GYM DAY 4: Back and Biceps [upper_strength, moderate, ~45 min]
   ACCESSORY Neck Isometric Holds               2 x 30 s                rest 0:45  (Controlled reps, full rest between sets)
   CORE      Farmer's Carry                     3 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
 
-FIELD DAY 1: Conditioning and Change of Direction [conditioning, moderate, ~20 min]
-  MAIN      Suicide Ladder Run                 5 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
-  SECONDARY Cone Shuttle (5-10-5)              4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
-  ACCESSORY Scan-and-Turn Drill                2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
-  ACCESSORY Receive-and-Turn Sprint            2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+FIELD DAY 1: Position Work and Conditioning [conditioning, moderate, ~25 min]
+  SECONDARY 5-0-5 Turn Drill                   3 x 20 yd               rest 1:30  (At about 90 percent effort today)
+  SECONDARY Skater Jump                        3 x 5                   rest 1:15  (Crisp and submaximal: every rep fast and clean)
+  ACCESSORY Wall Pass and Go                   3 x 5 each side         rest 1:00
+  ACCESSORY Scan-and-Turn Drill                3 x 5 each side         rest 1:00
+  MAIN      30-Meter Repeat Sprints            5 x 30 m                rest 0:30
 
-FIELD DAY 2: Change of Direction and Coordination [agility, high, ~30 min]
-  MAIN      5-0-5 Turn Drill                   5 x 1 rep, full speed   rest 1:00  (Sharp, low cuts at full effort)
-  MAIN      3-Cone L-Drill                     5 x 1 rep, full speed   rest 1:00  (Sharp, low cuts at full effort)
-  SECONDARY Lateral Mini Hurdle Hop            3 x 5                   rest 1:00  (Sharp, low cuts at full effort)
-  SECONDARY Hexagon Hops                       3 x 5                   rest 1:00  (Sharp, low cuts at full effort)
-  ACCESSORY Scan-and-Turn Drill                2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+FIELD DAY 2: Cutting and Position Work [agility, high, ~35 min]
+  MAIN      Zig-Zag Cut Drill                  4 x 20 yd               rest 1:30
+  MAIN      Cone Shuttle (5-10-5)              4 x 20 yd               rest 1:30
+  SECONDARY Hop and Stick                      3 x 5                   rest 1:00  (Sharp, low cuts at full effort)
+  ACCESSORY Dribble and Carry Sprint           3 x 25 yd               rest 1:00
+  ACCESSORY Press and Recover Run              3 x 20 yd               rest 1:00
+  FINISHER  Shuttle Intervals 15-15            6 x 15 s                rest 0:15
 
-FIELD DAY 3: Linear Speed and Power [speed, high, ~30 min]
-  MAIN      Flying 30                          5 x 30 yd               rest 1:30  (Full recovery between reps so every rep is at top speed)
-  MAIN      In-and-Out Sprint                  5 x 20 yd               rest 1:30  (Full recovery between reps so every rep is at top speed)
-  SECONDARY Box Jump                           4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
-  SECONDARY Standing Triple Jump               4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
-  ACCESSORY Scan-and-Turn Drill                2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+FIELD DAY 3: Speed and Position Work [speed, high, ~40 min]
+  MAIN      20-Yard Sprint                     4 x 20 yd               rest 2:00
+  MAIN      Curved Sprint                      3 x 30 yd               rest 3:00
+  SECONDARY Skips for Distance                 3 x 20 yd               rest 1:30
+  ACCESSORY Receive-and-Turn Sprint            3 x 25 yd               rest 1:00
+  ACCESSORY Scan-and-Turn Drill                3 x 5 each side         rest 1:00
 
 ==============================================================================
 Pitcher (baseball), 2 gym days, 3 field days
@@ -241,26 +244,27 @@ GYM DAY 2: Legs [lower_strength, high, ~60 min]
   CORE      Hanging Knee Raise                 3 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
   CORE      Pallof Press                       2 x 30 s                rest 0:45  (Controlled reps, full rest between sets)
 
-FIELD DAY 1: Linear Speed and Power [speed, high, ~30 min]
-  MAIN      Flying 30                          5 x 30 yd               rest 1:30  (Full recovery between reps so every rep is at top speed)
-  MAIN      10-Yard Acceleration               5 x 10 yd               rest 1:30  (Full recovery between reps so every rep is at top speed)
-  SECONDARY Med Ball Overhead Backward Toss    4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
-  SECONDARY Standing Triple Jump               4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
-  ACCESSORY Base-Path Lead and Break           2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+FIELD DAY 1: Speed and Position Work [speed, high, ~40 min]
+  MAIN      10-Yard Acceleration               4 x 10 yd               rest 2:00
+  MAIN      20-Yard Sprint                     4 x 20 yd               rest 2:00
+  SECONDARY Broad Jump                         4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Bunt-Fielding Burst                3 x 3 each side         rest 1:00
+  ACCESSORY Base-Path Lead and Break           3 x 15 yd               rest 1:15
 
-FIELD DAY 2: Conditioning and Change of Direction [conditioning, moderate, ~20 min]
-  MAIN      Suicide Ladder Run                 5 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
-  SECONDARY Cone Shuttle (5-10-5)              4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
-  ACCESSORY Bunt-Fielding Burst                2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
-  ACCESSORY Round-the-Bases Turn Sprint        2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+FIELD DAY 2: Position Work and Conditioning [conditioning, moderate, ~30 min]
+  SECONDARY Deceleration Stick                 3 x 10 yd               rest 1:30  (At about 90 percent effort today)
+  SECONDARY Lateral Bound                      3 x 5                   rest 1:15  (Crisp and submaximal: every rep fast and clean)
+  ACCESSORY Cover-First-Base Sprint            3 x 20 yd               rest 1:00
+  ACCESSORY Home-to-First Sprint               3 x 30 yd               rest 2:00
+  MAIN      30-Meter Repeat Sprints            4 x 30 m                rest 1:00
 
-FIELD DAY 3: Change of Direction and Coordination [agility, moderate, ~25 min]
-  MAIN      5-0-5 Turn Drill                   4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
-  MAIN      T-Drill                            4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
-  SECONDARY Skater Jump                        2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
-  SECONDARY Hexagon Hops                       2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
-  ACCESSORY Cover-First-Base Sprint            2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
-  FINISHER  Broad Jump Burpee                  2 x 15                  rest 0:30  (Keep the rest short and keep moving)
+FIELD DAY 3: Cutting and Position Work [agility, moderate, ~30 min]
+  MAIN      Crossover Step and Go              3 x 10 yd               rest 1:30  (At about 90 percent effort today)
+  MAIN      Reaction Ball Drill                3 x 6 catches           rest 1:30  (At about 90 percent effort today)
+  SECONDARY Hop and Stick                      2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
+  ACCESSORY Round-the-Bases Turn Sprint        2 x 60 yd               rest 2:30
+  ACCESSORY Base-Path Lead and Break           3 x 15 yd               rest 1:15
+  FINISHER  Tempo Strides                      3 x 60 yd               rest 0:45
 
 ==============================================================================
 Linebacker, 6 gym days, 5 field days
@@ -332,14 +336,14 @@ GYM DAY 6: Legs, Core and Jumps [lower_strength, moderate, ~55 min]
   CORE      Side Plank                         2 x 30 s                rest 0:45  (Controlled reps, full rest between sets)
   CORE      Bird Dog                           2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
 
-FIELD DAY 1: Linear Speed and Power [speed, high, ~30 min]
-  MAIN      Flying 30                          5 x 30 yd               rest 1:30  (Full recovery between reps so every rep is at top speed)
-  MAIN      40-Yard Sprint                     5 x 40 yd               rest 1:30  (Full recovery between reps so every rep is at top speed)
-  SECONDARY Box Jump                           4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
-  SECONDARY Standing Triple Jump               4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
-  ACCESSORY Backpedal and Break                2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+FIELD DAY 1: Speed and Position Work [speed, high, ~40 min]
+  MAIN      10-Yard Acceleration               4 x 10 yd               rest 2:00
+  MAIN      Curved Sprint                      3 x 30 yd               rest 3:00
+  SECONDARY Med Ball Overhead Backward Toss    4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Drop-Step Drill                    3 x 10 yd               rest 1:00
+  ACCESSORY Backpedal and Break                3 x 15 yd               rest 1:00
 
-FIELD DAY 2: Mobility and Coordination [recovery, low, ~25 min]
+FIELD DAY 2: Mobility and Coordination [recovery, low, ~10 min]
   MAIN      World's Greatest Stretch           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
   MAIN      90/90 Hip Switch                   2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
   MAIN      Thoracic Open Book                 2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
@@ -348,26 +352,27 @@ FIELD DAY 2: Mobility and Coordination [recovery, low, ~25 min]
   SECONDARY Inchworm                           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
   ACCESSORY Dead Bug                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
 
-FIELD DAY 3: Power and Linear Speed [power, high, ~35 min]
-  MAIN      Single-Leg Bound                   4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+FIELD DAY 3: Jumps and Position Work [power, high, ~40 min]
+  MAIN      Resisted Sled Sprint               4 x 15 yd               rest 2:00
+  MAIN      Box Jump                           4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
   MAIN      Broad Jump                         4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
-  SECONDARY 20-Yard Sprint                     5 x 20 yd               rest 1:30  (Full recovery between reps so every rep is at top speed)
-  SECONDARY Med Ball Overhead Backward Toss    4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
-  ACCESSORY Drop-Step Drill                    2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Three-Point Start                  4 x 5 yd                rest 1:00
+  ACCESSORY Drop-Step Drill                    3 x 10 yd               rest 1:00
 
-FIELD DAY 4: Conditioning and Change of Direction [conditioning, moderate, ~20 min]
-  MAIN      Suicide Ladder Run                 5 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
-  SECONDARY Cone Shuttle (5-10-5)              4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
-  ACCESSORY Three-Point Start                  2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
-  ACCESSORY Backpedal and Break                2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+FIELD DAY 4: Position Work and Conditioning [conditioning, moderate, ~30 min]
+  SECONDARY Lateral Shuffle and Sprint         3 x 15 yd               rest 1:30  (At about 90 percent effort today)
+  SECONDARY Split Squat Jump                   3 x 5                   rest 1:15  (Crisp and submaximal: every rep fast and clean)
+  ACCESSORY Three-Point Start                  4 x 5 yd                rest 1:00
+  ACCESSORY Backpedal and Break                3 x 15 yd               rest 1:00
+  MAIN      Play Bursts                        7 x 10 yd               rest 0:30
 
-FIELD DAY 5: Change of Direction and Conditioning [agility, moderate, ~25 min]
-  MAIN      Crossover Step and Go              4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
-  MAIN      5-0-5 Turn Drill                   4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
+FIELD DAY 5: Cutting and Position Work [agility, moderate, ~30 min]
+  MAIN      Crossover Step and Go              3 x 10 yd               rest 1:30  (At about 90 percent effort today)
+  MAIN      Y-Drill Reaction                   3 x 15 yd               rest 1:30  (At about 90 percent effort today)
   SECONDARY Lateral Mini Hurdle Hop            2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
-  SECONDARY Hexagon Hops                       2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
-  ACCESSORY Backpedal and Break                2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
-  FINISHER  300-Yard Shuttle                   3 x 300 yd              rest 0:45  (Keep the rest short and keep moving)
+  ACCESSORY Drop-Step Drill                    3 x 10 yd               rest 1:00
+  ACCESSORY Backpedal and Break                3 x 15 yd               rest 1:00
+  FINISHER  Broad Jump Burpee                  2 x 5 reps              rest 0:40
 
 ==============================================================================
 Point Guard, dumbbells and bench only, 3 gym days, 3 field days
@@ -408,23 +413,24 @@ GYM DAY 3: Legs [lower_strength, moderate, ~65 min]
   CORE      Reverse Crunch                     3 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
   CORE      Dumbbell Plank Row                 2 x 8-10                rest 1:30  (Controlled reps, full rest between sets · about 70% of your )
 
-COURT DAY 1: Linear Speed and Power [speed, moderate, ~45 min]
-  MAIN      Half-Court Flying Sprint           4 x 1 rep               rest 1:15  (Smooth acceleration at about 90% effort)
-  MAIN      10-Yard Acceleration               4 x 10 yd               rest 1:15  (Smooth acceleration at about 90% effort)
-  SECONDARY Skips for Distance                 3 x 20 yd               rest 1:30  (Explosive: move fast, stop the set if speed drops)
-  SECONDARY Split Squat Jump                   3 x 5                   rest 1:15  (Crisp and submaximal: every rep fast and clean)
-  ACCESSORY Change-of-Pace Drive Drill         2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
-  FINISHER  Court Change-of-Pace Laps          1 x 20 min              rest -  (Steady, conversational pace)
+COURT DAY 1: Speed and Position Work [speed, moderate, ~35 min]
+  MAIN      10-Yard Acceleration               3 x 10 yd               rest 2:00  (At about 90 percent effort today)
+  MAIN      Full-Court Sprint                  2 x 30 yd               rest 3:00  (At about 90 percent effort today)
+  SECONDARY Lateral Bound                      3 x 5                   rest 1:15  (Crisp and submaximal: every rep fast and clean)
+  ACCESSORY Jab-Step Drive Start               3 x 5 each side         rest 1:00
+  ACCESSORY Change-of-Pace Drive Drill         4 x 15 yd               rest 1:00
 
-COURT DAY 2: Conditioning and Change of Direction [conditioning, moderate, ~20 min]
-  MAIN      Court Width Gassers                5 x 1 rep               rest 0:45  (Keep the rest short and keep moving)
-  SECONDARY Crossover Step and Go              4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
-  ACCESSORY Jab-Step Drive Start               2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
-  ACCESSORY Court Line Sprints                 2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+COURT DAY 2: Position Work and Conditioning [conditioning, moderate, ~30 min]
+  SECONDARY Crossover Step and Go              3 x 10 yd               rest 1:30  (At about 90 percent effort today)
+  SECONDARY Pogo Hop                           3 x 5                   rest 1:15  (Crisp and submaximal: every rep fast and clean)
+  ACCESSORY Change-of-Pace Drive Drill         4 x 15 yd               rest 1:00
+  ACCESSORY Jab-Step Drive Start               3 x 5 each side         rest 1:00
+  MAIN      Court Repeat Sprints               5 x 30 yd               rest 0:30
 
-COURT DAY 3: Change of Direction and Coordination [agility, high, ~25 min]
-  MAIN      Crossover Step and Go              5 x 1 rep, full speed   rest 1:00  (Sharp, low cuts at full effort)
-  SECONDARY Single-Leg Hop Matrix              3 x 5                   rest 1:00  (Sharp, low cuts at full effort)
+COURT DAY 3: Cutting and Position Work [agility, high, ~30 min]
+  MAIN      Crossover Step and Go              4 x 10 yd               rest 1:30
   SECONDARY Skater Jump                        3 x 5                   rest 1:00  (Sharp, low cuts at full effort)
-  ACCESSORY Change-of-Pace Drive Drill         2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Jab-Step Drive Start               3 x 5 each side         rest 1:00
+  ACCESSORY Change-of-Pace Drive Drill         4 x 15 yd               rest 1:00
+  FINISHER  Court Width Gassers                4 x 65 yd               rest 1:15
 

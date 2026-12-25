@@ -124,3 +124,25 @@ Newest steps at the bottom. Plan source: `workout-generator-fixes.md`.
 - **Warm-up** (`warmup.ts`). One gym routine and one field routine, the same every day, drawn on every session and never stored. Warm-up drills of older blocks are hidden on Today and Program because the routine replaces them.
 - **Blocks** (main, secondary, accessory...) still set order, sets and rest. The athlete no longer sees them.
 - **Checks loosened to fit the split.** Big muscles need two days a week only at 6 days, because chest and back have one bigger day below that. Weekly minimums for big muscles are 3 to 8 sets. Accessories go up to 4 sets, a day holds up to 12 exercises with 2 or 3 gym days, and mobility is covered by the warm-up. Glutes are exempt from the 11-set day cap.
+
+## Step 10: field and court days rebuilt (2026-12-25)
+
+What was wrong: position work was 17% of the sets, conditioning came first on a third of the days, all 14 positions shared the same
+drills, sprints rested 75 to 90 seconds, and most drills only said "1 rep".
+
+Everything about a drill or a position's field needs now lives in `src/lib/program/field.ts`:
+
+- **Order**: speed or cutting, jumps, position work, conditioning last. Speed days and jump days have no conditioning.
+- **Position work** is two or three drills a day, about 35% of the sets. Line running no longer counts as position work.
+- **Conditioning fits the sport**: football linemen get short bursts with about 30 s rest (plays average 5.5 s of work and 33 s of rest,
+  GSSI SSE 143), soccer and basketball get repeated sprints with 30 s rest, baseball and goalkeepers get short sprints with longer waits
+  (repeated sprints: Sports Medicine 2023, s40279-023-01853-w).
+- **Sprint rest**: 2 min for starts, 3 min for top speed, with fewer sprints. Research on elite sprinters goes higher (2 to 7 and 4 to
+  15 min, Haugen 2019, PMC6872694); this is the compromise that keeps a day near 40 minutes.
+- **Every drill has a distance, time or count and a how-to that works alone.** The how-to is in code, so it shows on existing plans too.
+- **Positions differ** through a short preference list each (`NEEDS`). It is a preference: equipment, level and flagged areas still decide.
+
+To add a drill: one row in the library and one entry in `DRILLS`. To add a position: one entry in `NEEDS`. The tests fail if a drill has no
+how-to, needs a partner, or if two positions get more than 60% the same week.
+
+`20261225210000_field_drills.sql` adds 11 drills for the thin positions. The generator also passes every check without them.

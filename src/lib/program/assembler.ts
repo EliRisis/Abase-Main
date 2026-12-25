@@ -48,6 +48,7 @@ import { estimateMinutes, GYM_BLOCK_SETS, prescribe, type Block, type RolePrescr
 import { WARMUP_MINUTES } from "./warmup";
 import { clampDays } from "./schedule";
 import { focusLabel } from "./focus";
+import { fieldRank, isPositionWork, positionPull } from "./field";
 import { belongsOn, countsAsWork, isThrower, MUSCLES, priorityMuscles, TARGETS, workOf, type DayKind, type Muscle } from "./muscles";
 import { fitTime, REPEATABLE, lostWork, muscleVolume, repairCycle, type CoverageContext, type Issue, type PlanDay, type PlanRow } from "./coverage";
 
@@ -208,6 +209,8 @@ interface SlotDef {
   sets?: number;
   /** Only filled when the athlete picked this area as extra focus. */
   focusOnly?: Attribute;
+  /** Speed slots: a start (short, from a standstill) or top speed. */
+  drill?: "start" | "top";
 }
 /** One gym day: its name, what may be on it (muscles.ts decides) and its slots, hardest work first. */
 interface Variant { kind: DayKind; title: string; slots: SlotDef[] }
@@ -219,6 +222,8 @@ interface TemplateDef {
   contrib: Partial<AttributeVector>;
   load: { lower: number; upper: number; cns: number };
   slots: SlotDef[];
+  /** Field and court days: the name the athlete sees. */
+  title?: string;
   /** Gym sessions: the versions of this template. GYM_SPLIT says which one a day uses. */
   variants?: Variant[];
 }
@@ -273,7 +278,15 @@ const EXTRA_POWER = (subs: string[]) => power(subs, { focusOnly: "power" });
 
 /** A field or court slot filled by what the drill trains: speed, agility, plyo, skill (position-specific) or conditioning. */
 const FIELD_TIERS = new Set(["speed", "agility", "plyo", "skill", "conditioning"]);
-const fieldSlot = (block: Block, tier: string, role: Attribute): SlotDef => ({ block, role, tiers: [tier], min: 0 });
+const fieldSlot = (block: Block, tier: string, role: Attribute, drill?: "start" | "top"): SlotDef => ({ block, role, tiers: [tier], min: 0, drill });
+// Every field and court day runs in the same order (field.ts, FIELD_ORDER): speed or cutting on fresh legs, jumps, position work,
+// conditioning last. A day of sprinting or jumping at full effort has no conditioning at all.
+const START = fieldSlot("main", "speed", "speed", "start");
+const TOP_SPEED = fieldSlot("main", "speed", "speed", "top");
+const CUTTING = fieldSlot("main", "agility", "agility");
+const JUMPS = fieldSlot("secondary", "plyo", "power");
+const POSITION = fieldSlot("accessory", "skill", "coordination");
+const FINISH = fieldSlot("finisher", "conditioning", "conditioning");
 
 const TEMPLATE_TRACK: Record<TemplateId, Track> = {
   lower_strength: "weight_room",
@@ -351,33 +364,37 @@ export const TEMPLATES: Record<TemplateId, TemplateDef> = {
     id: "power", label: "Power & Plyos", focus: "power", intensity: "high",
     contrib: { power: 0.6, speed: 0.2, strength: 0.1, coordination: 0.1 },
     load: { lower: 2.5, upper: 1, cns: 3 },
-    // plyometrics lead; one acceleration drill and a position drill round it out
-    slots: [fieldSlot("main", "plyo", "power"), fieldSlot("main", "plyo", "power"), fieldSlot("secondary", "speed", "speed"), fieldSlot("secondary", "plyo", "power"), fieldSlot("accessory", "skill", "coordination"), fieldSlot("finisher", "conditioning", "conditioning")],
+    title: "Jumps and Position Work",
+    slots: [START, fieldSlot("main", "plyo", "power"), fieldSlot("main", "plyo", "power"), POSITION, POSITION],
   },
   speed: {
     id: "speed", label: "Speed & Acceleration", focus: "speed", intensity: "high",
     contrib: { speed: 0.65, power: 0.15, coordination: 0.1, agility: 0.1 },
     load: { lower: 3, upper: 0, cns: 3 },
-    slots: [fieldSlot("main", "speed", "speed"), fieldSlot("main", "speed", "speed"), fieldSlot("secondary", "plyo", "power"), fieldSlot("secondary", "plyo", "power"), fieldSlot("accessory", "skill", "coordination"), fieldSlot("finisher", "conditioning", "conditioning")],
+    title: "Speed and Position Work",
+    slots: [START, TOP_SPEED, JUMPS, POSITION, POSITION],
   },
   agility: {
     id: "agility", label: "Agility & Change of Direction", focus: "agility", intensity: "high",
     contrib: { agility: 0.55, coordination: 0.3, speed: 0.1, conditioning: 0.05 },
     load: { lower: 2.5, upper: 0, cns: 2.5 },
-    slots: [fieldSlot("main", "agility", "agility"), fieldSlot("main", "agility", "agility"), fieldSlot("secondary", "plyo", "agility"), fieldSlot("secondary", "plyo", "agility"), fieldSlot("accessory", "skill", "coordination"), fieldSlot("finisher", "conditioning", "conditioning")],
+    title: "Cutting and Position Work",
+    slots: [CUTTING, CUTTING, fieldSlot("secondary", "plyo", "agility"), POSITION, POSITION, FINISH],
   },
   skill: {
     id: "skill", label: "Position Skills & Coordination", focus: "coordination", intensity: "moderate",
     contrib: { coordination: 0.6, agility: 0.15, power: 0.15, mobility: 0.1 },
     load: { lower: 1, upper: 1, cns: 1.5 },
-    slots: [fieldSlot("main", "agility", "agility"), fieldSlot("secondary", "plyo", "coordination"), fieldSlot("accessory", "skill", "coordination"), fieldSlot("accessory", "skill", "coordination"), fieldSlot("finisher", "conditioning", "conditioning")],
+    title: "Position Work",
+    slots: [CUTTING, JUMPS, POSITION, POSITION, POSITION, FINISH],
   },
   conditioning: {
     id: "conditioning", label: "Conditioning", focus: "conditioning", intensity: "moderate",
     contrib: { conditioning: 0.8, speed: 0.1, agility: 0.05, strength: 0.05 },
     load: { lower: 2, upper: 0.5, cns: 1 },
-    // one conditioning block; position drills and a change-of-direction drill make it sport conditioning
-    slots: [fieldSlot("main", "conditioning", "conditioning"), fieldSlot("secondary", "agility", "agility"), fieldSlot("accessory", "skill", "coordination"), fieldSlot("accessory", "skill", "coordination")],
+    // the conditioning is what this day is for, so it is a main slot (never cut for time) even though it comes last
+    title: "Position Work and Conditioning",
+    slots: [fieldSlot("secondary", "agility", "agility"), JUMPS, POSITION, POSITION, fieldSlot("main", "conditioning", "conditioning")],
   },
   aerobic: {
     id: "aerobic", label: "Easy Aerobic & Mobility", focus: "conditioning", intensity: "low",
@@ -815,6 +832,7 @@ function scoreCandidate(
     if (e.coreCategory === "rotational_power" && input.rotational && !ctx.used.has("cat:rotational_power")) score += 40;
   }
   score += positionFlavor(e, slot, input);
+  if (e.tier && slot.tiers && FIELD_TIERS.has(slot.tiers[0]) && !ctx.lockedIds.has(e.id)) score += positionPull(e.slug, e.tier, slot.drill, input);
   if (ctx.lockedIds.has(e.id)) score -= 40;
   const prevWeek = ctx.usedLastWeek.get(tpl.id);
   if (prevWeek?.has(e.id)) score -= 14;
@@ -898,6 +916,7 @@ function pickForSlot(
       if (slot.tiers && !(e.tier && tiersFor(slot, pass.patterns).includes(e.tier))) continue;
       // a second heavy axial lift (back squat, deadlift) is never a complement to the main lift of the day
       if (slot.block === "secondary" && e.tier === "main" && e.attrs.strength >= 8 && (e.subPattern === "squat_bilateral" || e.subPattern === "hinge_deadlift")) continue;
+      if (slot.tiers?.[0] === "skill" && !isPositionWork(e.slug)) continue;
       if (planesOn && !slot.planes!.includes(planeOf(e) ?? "")) continue;
       if (!pass.reuse && ctx.used.has(e.id)) continue;
       if (slot.patterns && pass.patterns && !(e.pattern && slot.patterns.includes(e.pattern))) continue;
@@ -1046,8 +1065,6 @@ function fillSlots(tpl: TemplateDef, intensity: Intensity, pool: ExerciseInput[]
   // the one rule that keeps the right work together: a gym day only ever sees exercises that belong on it
   if (version) pool = pool.filter((e) => belongsOn(version.kind, e));
   (version?.slots ?? tpl.slots).forEach((slot, idx) => {
-    // a field or court day finishes with conditioning only when it is not already a hard day (at most one conditioning item)
-    if (session === "field" && slot.block === "finisher" && intensity === "high") return;
     if (slot.focusOnly && !input.emphasis.includes(slot.focusOnly)) return;
     // explosive work is only worth doing fresh: an easy session has none
     if (slot.block === "primer" && intensity === "low") return;
@@ -1270,6 +1287,7 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
         if (input.sessionMinutes && target.day.estMinutes + 5 > input.sessionMinutes + slack) continue;
         const neighbours = weekDays.filter((w) => w.day.setting === target.day.setting && Math.abs(w.off - target.off) === 1);
         const dayUsed = new Set(target.items.map((i) => i.e.id));
+        const pull = (e: ExerciseInput) => (e.tier ? positionPull(e.slug, e.tier, undefined, input) : 0);
         const options = fullPool
           .filter((e) => fitsTrack(e, target.day.setting) && e.attrs[a] >= minWeight && !used.has(e.id) && !dayUsed.has(e.id) && !e.loadedAreas.some((x) => limited.has(x)))
           .filter((e) => !target.variant || belongsOn(target.variant.kind, e))
@@ -1277,17 +1295,17 @@ export function assembleProgram(input: AssembleInput): AssembleResult {
           .filter((e) => !e.subPattern || !target.items.some((i) => i.e.subPattern === e.subPattern))
           .filter((e) => !(isHeavy(e) && neighbours.some((n) => n.items.some((i) => isHeavy(i.e) && i.e.pattern === e.pattern && e.pattern && OVERLOAD_PATTERNS.has(e.pattern)))))
           .filter((e) => (target.day.intensity === "high" ? true : !isMaxEffort(e)))
-          .sort((x, y) => y.attrs[a] - x.attrs[a] || x.name.localeCompare(y.name));
+          .sort((x, y) => pull(y) - pull(x) || y.attrs[a] - x.attrs[a] || x.name.localeCompare(y.name));
         const fits = (e: ExerciseInput) => {
           if (!input.sessionMinutes) return true;
-          const rx0 = prescribe(e, a, { intensity: target.day.intensity, volumePct: target.day.volumePct, level: input.level, block: "finisher" });
-          const total = estimateMinutes([...target.day.exercises.map(rxOf), { mode: e.mode, sets: rx0.sets, reps: rx0.reps }], warmupMinutes(target.day.template));
+          const rx0 = prescribe(e, a, { intensity: target.day.intensity, volumePct: target.day.volumePct, level: input.level, block: "finisher", who: input });
+          const total = estimateMinutes([...target.day.exercises.map(rxOf), { mode: e.mode, sets: rx0.sets, reps: rx0.reps, ...(target.day.setting === "field" ? { restSeconds: rx0.restSeconds } : {}) }], warmupMinutes(target.day.template));
           return total <= input.sessionMinutes + slack;
         };
         const fitting = options.filter(fits);
         const pick = fitting[(wk.week - 1 + (input.variation ?? 0)) % Math.max(1, Math.min(3, fitting.length))];
         if (!pick) continue;
-        const rx = prescribe(pick, a, { intensity: target.day.intensity, volumePct: target.day.volumePct, level: input.level, block: "finisher" });
+        const rx = prescribe(pick, a, { intensity: target.day.intensity, volumePct: target.day.volumePct, level: input.level, block: "finisher", who: input });
         target.day.exercises.push({
           exerciseId: pick.id, name: pick.name, block: "finisher", role: a, order: target.day.exercises.length, sets: rx.sets, reps: rx.reps,
           restSeconds: rx.restSeconds, loadPct: rx.loadPct, rxNote: rx.note, mode: pick.mode, pattern: pick.pattern, goEasy: false,
@@ -1357,7 +1375,7 @@ const slotOffsets = (n: number): number[] => Array.from({ length: n }, (_, i) =>
 
 /** The fixed warm-up (warmup.ts) opens every training session; an easy recovery day needs none. */
 const warmupMinutes = (t: TemplateId) => (TEMPLATES[t].intensity === "low" ? 0 : WARMUP_MINUTES);
-const rxOf = (x: AssembledExercise) => ({ mode: x.mode, sets: x.sets, reps: x.reps, ...(x.setting === "weight_room" ? { block: x.block } : {}) });
+const rxOf = (x: AssembledExercise) => ({ mode: x.mode, sets: x.sets, reps: x.reps, ...(x.setting === "weight_room" ? { block: x.block } : { restSeconds: x.restSeconds }) });
 
 const GYM_ORDER: Block[] = ["primer", "main", "secondary", "accessory", "core", "finisher"];
 
@@ -1409,7 +1427,7 @@ function coverMuscles(gymWeek: WeekDay[], input: AssembleInput, pool: ExerciseIn
 /** Derived values that depend on the finished exercise list. */
 function retitle(w: WeekDay, input: AssembleInput) {
   const day = w.day;
-  day.title = w.variant?.title ?? focusLabel(day.setting, day.exercises.map((x, i) => ({ muscles: w.items[i].e.muscles, role: x.role, block: x.block, sets: x.sets })));
+  day.title = w.variant?.title ?? TEMPLATES[day.template].title ?? focusLabel(day.setting, day.exercises.map((x, i) => ({ muscles: w.items[i].e.muscles, role: x.role, block: x.block, sets: x.sets })));
   day.attributeProfile = aggregateProfile(day.exercises.map((x, i) => ({ attrs: w.items[i].e.attrs, sets: x.sets })));
   day.patterns = uniq(day.exercises.map((x) => x.pattern).filter((p): p is MovementPattern => !!p));
   day.estMinutes = estimateMinutes(day.exercises.map(rxOf), warmupMinutes(day.template));
@@ -1501,7 +1519,7 @@ function finalizeDay(args: {
     const rx = prescribe(
       r.e,
       r.slot.role,
-      { intensity: args.dayIntensity, volumePct: args.volume, level: args.level, block: r.slot.block, goEasy: r.goEasy, focus: input.emphasis.slice(0, 2).includes(r.slot.role) && !args.wk.deload },
+      { intensity: args.dayIntensity, volumePct: args.volume, level: args.level, block: r.slot.block, goEasy: r.goEasy, focus: input.emphasis.slice(0, 2).includes(r.slot.role) && !args.wk.deload, who: input },
       r.e.rolePrescriptions[r.slot.role] ?? null,
     );
     const cap = args.track === "weight_room" ? GYM_BLOCK_SETS[r.slot.block] : undefined;
@@ -1537,8 +1555,8 @@ function finalizeDay(args: {
   // gym sessions are cut to length by the self-check, which knows what each exercise is there for
   if (limit && !(args.track === "weight_room" && tpl.variants)) {
     // fit the athlete's session length: finisher first, then the primer, an accessory, a core move and secondary work.
-    // The main lift is never dropped.
-    const dropOrder: Block[] = ["finisher", "primer", "accessory", "core", "secondary"];
+    // The main lift is never dropped. On the field the jumps go before the position work.
+    const dropOrder: Block[] = args.track === "field" ? ["finisher", "secondary", "accessory"] : ["finisher", "primer", "accessory", "core", "secondary"];
     const minutes = () => estimateMinutes(exercises.map(rxOf), warmupMinutes(tpl.id));
     for (const block of dropOrder) {
       while (minutes() > limit) {
@@ -1642,6 +1660,10 @@ export function validateProgram(result: AssembleResult, input: AssembleInput): V
       if (x.block === "warmup") v.push({ rule: "warmup-row", detail: `${d.date} ${d.title}: ${x.name} is a warm-up drill in the workout` });
       if (x.setting !== d.setting) v.push({ rule: "setting-mismatch", detail: `${d.date} ${d.title}: ${x.name} is a ${x.setting} exercise in a ${d.setting} session` });
       if (e.pattern === "plyometric" ? !fitsTrack(e, d.setting as Track) : e.setting !== "either" && e.setting !== d.setting) v.push({ rule: "wrong-track", detail: `${d.date} ${d.title}: ${x.name} (${e.setting}) does not belong in the ${d.setting} track` });
+    }
+    if (d.setting === "field" && d.intensity !== "low") {
+      const ranks = d.exercises.map((x) => fieldRank(byId.get(x.exerciseId)!.tier));
+      if (ranks.some((r, i) => i > 0 && r < ranks[i - 1])) v.push({ rule: "field-order", detail: `${d.date} ${d.title}: ${d.exercises.map((x) => x.name).join(", ")}` });
     }
     if (!d.exercises.some((x) => x.block !== "warmup")) v.push({ rule: "empty-session", detail: `${d.date} ${d.title}: only warm-ups` });
   }

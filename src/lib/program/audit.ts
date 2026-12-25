@@ -1,6 +1,7 @@
 // Audit harness: builds programs across the whole matrix and checks them like a strength coach would.
 // Pure (no I/O). `scripts/audit-programs.mjs` prints samples and runs it; `audit.test.ts` runs it in `npm test`.
 // Each generator step adds its own check group; a group is switched on in ACTIVE_GROUPS once that step is done.
+import { DRILLS, fieldRank } from "./field";
 import { EQUIPMENT_KEYS } from "../equipment";
 import { assembleProgram, eligiblePool, gymDayKind, type AssembleInput, type AssembleResult, type AssembledDay, type ExerciseInput, type Violation } from "./assembler";
 import { BALANCED, checkCycle, MAX_CORE, maxWorking, muscleVolume, REPEATABLE, type PlanDay } from "./coverage";
@@ -279,6 +280,7 @@ export function auditProgram(result: AssembleResult, input: AssembleInput, group
         const tiers = work.map((x) => tierOf(ex(exs, x.exerciseId)));
         for (const t of tiers) qualities.add(t);
         if (rec) continue;
+        if (tiers.some((t, i) => i > 0 && fieldRank(t) < fieldRank(tiers[i - 1]))) add("field.order", `${where(d)}: ${tiers.join(", ")}`);
         const mob = work.filter((x) => ex(exs, x.exerciseId).pattern === "mobility" || ex(exs, x.exerciseId).mode === "mobility");
         if (mob.length > 0) add("field.mobility-in-training", `${where(d)}: ${mob.length} mobility items in a training session`);
         const cond = tiers.filter((t) => t === "conditioning").length;
@@ -292,7 +294,16 @@ export function auditProgram(result: AssembleResult, input: AssembleInput, group
         const contacts = work.reduce((s, x) => s + (tierOf(ex(exs, x.exerciseId)) === "plyo" ? contactsOf(x.sets, x.reps, ex(exs, x.exerciseId).contactsPerRep ?? 1) : 0), 0);
         const cap = input.level === "beginner" ? 140 : input.level === "advanced" ? 160 : 150;
         if (contacts > cap) add("field.contacts", `${where(d)}: ${contacts} ground contacts`);
-        if (!timed && tiers.filter((t) => t === "skill").length < 1) add("field.position-skill", `${where(d)}: no position-specific drill`);
+        const skillSets = work.filter((x) => tierOf(ex(exs, x.exerciseId)) === "skill").reduce((s, x) => s + x.sets, 0);
+        const allSets = work.reduce((s, x) => s + x.sets, 0);
+        // a flagged area or missing gear can rule out most of a position's drills, so the share is only checked without them
+        if (!timed && skillSets === 0) add("field.position-skill", `${where(d)}: no position-specific drill`);
+        else if (!timed && input.limitations.length === 0 && !input.equipment && skillSets / allSets < 0.25) add("field.position-share", `${where(d)}: ${skillSets} of ${allSets} sets are position work`);
+        for (const x of work) {
+          const drill = DRILLS[ex(exs, x.exerciseId).slug];
+          if (!drill) add("field.how-to", `${where(d)}: ${x.name} has no distance or how-to`);
+          else if ((drill.kind === "start" || drill.kind === "top") && (x.restSeconds ?? 0) < 90) add("field.sprint-rest", `${where(d)}: ${x.name} rests ${x.restSeconds} s`);
+        }
       }
       if (days.length >= 3 && !days.every((d) => isLow(d))) {
         for (const q of ["speed", "agility", "plyo", "skill", "conditioning"]) if (!qualities.has(q)) add("field.quality", `cycle ${w}: no ${q} work`);

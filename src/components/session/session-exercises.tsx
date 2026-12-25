@@ -2,6 +2,7 @@ import { Clock } from "@/components/icons";
 import type { LoadKind } from "@/lib/equipment";
 import { clock, fieldSpec, type Session } from "@/lib/program/sessions";
 import { FIELD_WARMUP, GYM_RAMP_NOTE, GYM_WARMUP, WARMUP_MINUTES } from "@/lib/program/warmup";
+import { howTo } from "@/lib/program/field";
 import { categoryOf, countsAsWork, sessionMuscles } from "@/lib/program/muscles";
 import { cn } from "@/lib/utils";
 
@@ -157,13 +158,15 @@ const UNIT_LABEL = { yd: "yards", m: "meters", s: "sec", min: "min" } as const;
 /** Field: name on top, then REPS, DISTANCE / TIME and REST as three equal tiles. */
 function FieldRow({ l }: { l: ExerciseLine }) {
   const spec = fieldSpec(l.reps);
+  const how = howTo(l.slug);
   return (
     <div className="surface-inset px-3 py-3">
       <p className="text-subheading"><ExerciseName name={l.name} category={categoryOf(l)} /></p>
+      {how && <p className="mt-1 text-body text-muted">{how}</p>}
       <Meta l={l} />
       <div className="mt-2 grid grid-cols-3 gap-1">
         <Tile value={String(l.sets)} label={spec.amount ? "reps" : "sets"} />
-        <Tile value={spec.amount ? String(spec.amount) : l.reps} label={spec.unit ? UNIT_LABEL[spec.unit] : "each"} small={!spec.amount} />
+        <Tile value={spec.amount ? String(spec.amount) : l.reps} label={spec.unit ? UNIT_LABEL[spec.unit] : "per set"} small={!spec.amount} />
         <Tile value={l.restSeconds ? clock(l.restSeconds) : "-"} label="rest" muted icon />
       </div>
     </div>
