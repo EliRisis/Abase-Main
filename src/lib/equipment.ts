@@ -63,3 +63,17 @@ export function parseRequirements(raw: string): string[] | null {
   const known = new Set<string>(EQUIPMENT_KEYS);
   return list.every((r) => r.split("|").every((k) => known.has(k))) ? list : null;
 }
+
+/** Gear that adds weight even when the exercise isn't a classic lift (carries, throws, sled work). */
+const WEIGHTED = new Set<string>(["dumbbells", "kettlebells", "med_ball", "sled", "cable"]);
+
+export type LoadKind = "weight" | "band" | "bodyweight";
+
+/** What makes an exercise hard: a weight the athlete picks, a band, or their own body. null = load doesn't apply (cardio). */
+export function loadKind(mode: string | null | undefined, requires: readonly string[] | null | undefined): LoadKind | null {
+  if (!mode || mode === "steady" || mode === "interval") return null;
+  if (mode === "loaded") return "weight";
+  const gear = (requires ?? []).flatMap((r) => r.split("|"));
+  if (gear.some((g) => WEIGHTED.has(g))) return "weight";
+  return gear.includes("bands") ? "band" : "bodyweight";
+}

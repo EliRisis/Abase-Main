@@ -1,3 +1,4 @@
+import { loadKind } from "@/lib/equipment";
 import { PositionIcon } from "@/components/icons/app-icon";
 import { Flag, HeartPulse, Target, TrendingUp } from "@/components/icons";
 import Link from "next/link";
@@ -12,7 +13,7 @@ import { diffDays } from "@/lib/program/periodization";
 import { isBehind, pointerOf, sessionTitle } from "@/lib/program/schedule";
 import { type Session } from "@/lib/program/sessions";
 import type { Track } from "@/lib/program/assembler";
-import { loadReadyAthlete, type DayExerciseRow } from "@/lib/program/service";
+import { dayTargets, loadReadyAthlete, type DayExerciseRow } from "@/lib/program/service";
 import { loadUserSurface, surfaceWord } from "@/lib/program/surface";
 import { ATTRIBUTES, ATTRIBUTE_LABEL, BODY_AREA_LABEL, INTENSITY_LABEL, PHASE_LABEL, SIDE_LABEL } from "@/lib/training";
 import { cn } from "@/lib/utils";
@@ -100,7 +101,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
   // the current cycle of each track and everything after it
   const { data: blockRaw } = await supabase
     .from("user_program_days")
-    .select("*, user_program_day_exercises(*, exercise:exercises(slug, exercise_tier, sub_pattern, muscle_groups, warmup_role, movement_pattern, prescription_mode, description, equipment))")
+    .select("*, user_program_day_exercises(*, exercise:exercises(slug, exercise_tier, sub_pattern, muscle_groups, warmup_role, movement_pattern, prescription_mode, description, equipment, required_equipment))")
     .eq("program_id", program.id)
     .gte("week_number", Math.min(program.gym_cycle, program.field_cycle))
     .order("week_number")
@@ -125,21 +126,32 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
     return isCurrent ? p.doneOn !== null : dayLogs(d.id).some((l) => l.completed_at) || isBehind(d.week_number, d.day_number, p);
   };
 
-  const lineFor = (r: DayExerciseRow): ExerciseLine => ({
-    id: r.id,
-    name: r.exercise_name,
-    block: r.block,
-    sets: r.sets,
-    reps: r.reps,
-    restSeconds: r.rest_seconds,
-    targetWeight: r.target_weight != null ? Number(r.target_weight) : null,
-    unit: r.weight_unit,
-    note: r.rx_note,
-    slug: r.exercise?.slug ?? null,
-    subPattern: r.exercise?.sub_pattern ?? null,
-    muscles: r.exercise?.muscle_groups ?? null,
-    tier: r.exercise?.exercise_tier ?? null,
+  // the day that is up in each track shows the same weights as Today; later days get theirs when they come up
+  const upNow = blockDays.filter((d) => {
+    const p = pointerOf(program, trackOf(d));
+    return d.week_number === p.cycle && d.day_number === p.day;
   });
+  const targetsByDay = new Map(await Promise.all(upNow.map(async (d) => [d.id, await dayTargets(supabase, user.id, d.user_program_day_exercises, today)] as const)));
+
+  const lineFor = (r: DayExerciseRow): ExerciseLine => {
+    const t = r.exercise_id ? targetsByDay.get(r.program_day_id)?.get(r.exercise_id) : undefined;
+    return {
+      id: r.id,
+      name: r.exercise_name,
+      block: r.block,
+      sets: r.sets,
+      reps: r.reps,
+      restSeconds: r.rest_seconds,
+      targetWeight: t?.weight ?? (r.target_weight != null ? Number(r.target_weight) : null),
+      unit: t?.unit ?? r.weight_unit,
+      note: r.rx_note,
+      slug: r.exercise?.slug ?? null,
+      subPattern: r.exercise?.sub_pattern ?? null,
+      muscles: r.exercise?.muscle_groups ?? null,
+      tier: r.exercise?.exercise_tier ?? null,
+      load: loadKind(r.exercise?.prescription_mode, r.exercise?.required_equipment),
+    };
+  };
 
   const { data: userPlan } = await supabase.from("user_plans").select("id, plan:plans(name)").eq("user_id", user.id).eq("status", "active").maybeSingle();
   const modulePlan = (userPlan?.plan as unknown as { name: string } | null) ?? null;

@@ -1,3 +1,4 @@
+import { loadKind } from "@/lib/equipment";
 import { PositionIcon } from "@/components/icons/app-icon";
 import { CheckCircle2, Flame, RecoveryIcon, Trophy, WeightRoomIcon } from "@/components/icons";
 import Link from "next/link";
@@ -27,7 +28,7 @@ type PlanWorkoutWithWorkout = Tables<"plan_workouts"> & {
 };
 
 type WorkoutExerciseWithExercise = Tables<"workout_exercises"> & {
-  exercise: Pick<Tables<"exercises">, "name" | "setting" | "equipment" | "movement_pattern" | "slug" | "exercise_tier" | "sub_pattern" | "muscle_groups"> | null;
+  exercise: Pick<Tables<"exercises">, "name" | "setting" | "equipment" | "movement_pattern" | "slug" | "exercise_tier" | "sub_pattern" | "muscle_groups" | "prescription_mode" | "required_equipment"> | null;
 };
 
 type WeekLog = { plan_workout_id: string | null; setting: Session | null; completed_at: string | null };
@@ -130,7 +131,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const { data: todayExercises } = today?.workout
     ? ((await supabase
         .from("workout_exercises")
-        .select("*, exercise:exercises(name, setting, equipment, movement_pattern, slug, exercise_tier, sub_pattern, muscle_groups)")
+        .select("*, exercise:exercises(name, setting, equipment, movement_pattern, slug, exercise_tier, sub_pattern, muscle_groups, prescription_mode, required_equipment)")
         .eq("workout_id", today.workout.id)
         .order("order_index")) as unknown as { data: WorkoutExerciseWithExercise[] | null })
     : { data: [] as WorkoutExerciseWithExercise[] };
@@ -158,6 +159,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     subPattern: a.we.exercise?.sub_pattern ?? null,
     muscles: a.we.exercise?.muscle_groups ?? null,
     tier: a.we.exercise?.exercise_tier ?? null,
+    load: loadKind(a.we.exercise?.prescription_mode, a.we.exercise?.required_equipment),
   });
 
   return (

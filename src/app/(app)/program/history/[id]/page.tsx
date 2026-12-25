@@ -1,3 +1,4 @@
+import { loadKind } from "@/lib/equipment";
 import { PositionIcon } from "@/components/icons/app-icon";
 import { CheckCircle2 } from "@/components/icons";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
@@ -22,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-type DayRow = Tables<"user_program_days"> & { user_program_day_exercises: (Tables<"user_program_day_exercises"> & { exercise: Pick<Tables<"exercises">, "slug" | "exercise_tier" | "sub_pattern" | "muscle_groups"> | null })[] };
+type DayRow = Tables<"user_program_days"> & { user_program_day_exercises: (Tables<"user_program_day_exercises"> & { exercise: Pick<Tables<"exercises">, "slug" | "exercise_tier" | "sub_pattern" | "muscle_groups" | "prescription_mode" | "required_equipment"> | null })[] };
 
 /** Read-only view of one archived block: what was planned and what was done, session by session. */
 export default async function ArchivedProgramPage({ params }: { params: Promise<{ id: string }> }) {
@@ -34,7 +35,7 @@ export default async function ArchivedProgramPage({ params }: { params: Promise<
   if (!program) notFound();
 
   const [{ data: raw }, { data: positions }] = await Promise.all([
-    supabase.from("user_program_days").select("*, user_program_day_exercises(*, exercise:exercises(slug, exercise_tier, sub_pattern, muscle_groups))").eq("program_id", program.id).order("week_number").order("day_number"),
+    supabase.from("user_program_days").select("*, user_program_day_exercises(*, exercise:exercises(slug, exercise_tier, sub_pattern, muscle_groups, prescription_mode, required_equipment))").eq("program_id", program.id).order("week_number").order("day_number"),
     supabase.from("positions").select("id, name, slug").in("id", [program.position_id, program.secondary_position_id].filter((x): x is string => !!x)),
   ]);
   const days = ((raw ?? []) as unknown as DayRow[]).map((d) => ({ ...d, rows: [...d.user_program_day_exercises].sort((a, b) => a.order_index - b.order_index) }));
@@ -56,6 +57,7 @@ export default async function ArchivedProgramPage({ params }: { params: Promise<
     subPattern: r.exercise?.sub_pattern ?? null,
     muscles: r.exercise?.muscle_groups ?? null,
     tier: r.exercise?.exercise_tier ?? null,
+    load: loadKind(r.exercise?.prescription_mode, r.exercise?.required_equipment),
   });
 
   const weeks = [...new Set(days.map((d) => d.week_number))];

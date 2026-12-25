@@ -1,4 +1,5 @@
 import { Clock } from "@/components/icons";
+import type { LoadKind } from "@/lib/equipment";
 import { clock, fieldSpec, type Session } from "@/lib/program/sessions";
 import { FIELD_WARMUP, GYM_RAMP_NOTE, GYM_WARMUP, WARMUP_MINUTES } from "@/lib/program/warmup";
 import { categoryOf, countsAsWork, sessionMuscles } from "@/lib/program/muscles";
@@ -19,6 +20,8 @@ export interface ExerciseLine {
   subPattern?: string | null;
   muscles?: string[] | null;
   tier?: string | null;
+  /** What it is loaded with, shown while there is no target weight yet. */
+  load: LoadKind | null;
   /** e.g. "Last time 185 x 5,5,5: time to go up." */
   loadReason?: string | null;
 }
@@ -108,6 +111,13 @@ function Meta({ l }: { l: ExerciseLine }) {
   );
 }
 
+/** The load tile while there is no target weight: only real bodyweight work says so. */
+const NO_TARGET: Record<LoadKind, { value: string; label: string }> = {
+  weight: { value: "Pick", label: "weight" },
+  band: { value: "Band", label: "load" },
+  bodyweight: { value: "BW", label: "load" },
+};
+
 /** Weight room: name on the left, SETS x REPS and LOAD as scoreboard numerals on the right. */
 function WeightRow({ l }: { l: ExerciseLine }) {
   return (
@@ -131,12 +141,12 @@ function WeightRow({ l }: { l: ExerciseLine }) {
             <span className="text-stat-sm">{l.targetWeight}</span>
             <span className="text-label-sm mt-1">{l.unit}</span>
           </div>
-        ) : (
+        ) : l.load ? (
           <div className="flex min-w-14 flex-col items-center justify-center border border-border px-2 py-2 text-muted">
-            <span className="text-stat-sm">BW</span>
-            <span className="text-label-sm mt-1">load</span>
+            <span className="text-stat-sm">{NO_TARGET[l.load].value}</span>
+            <span className="text-label-sm mt-1">{NO_TARGET[l.load].label}</span>
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   );

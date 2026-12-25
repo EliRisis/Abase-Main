@@ -1,3 +1,4 @@
+import { loadKind, type LoadKind } from "@/lib/equipment";
 import { Clock, X } from "@/components/icons";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
@@ -38,7 +39,7 @@ type ProgressLogWithWorkout = Tables<"progress_logs"> & {
   workout: Pick<Tables<"workouts">, "id" | "name" | "description" | "estimated_minutes" | "why_note"> | null;
   day: Pick<Tables<"user_program_days">, "id" | "title" | "why_note" | "est_minutes" | "note"> | null;
 };
-type ExerciseMeta = { id: string; name: string; prescription_mode: PrescriptionMode; setting: TrainingSetting; slug: string; exercise_tier: string | null; sub_pattern: string | null; muscle_groups: string[] } | null;
+type ExerciseMeta = { id: string; name: string; prescription_mode: PrescriptionMode; setting: TrainingSetting; required_equipment: string[]; slug: string; exercise_tier: string | null; sub_pattern: string | null; muscle_groups: string[] } | null;
 type SetLog = Tables<"exercise_logs">;
 const whatOf = (e: ExerciseMeta) => ({ slug: e?.slug ?? null, subPattern: e?.sub_pattern ?? null, muscles: e?.muscle_groups ?? [], tier: e?.exercise_tier ?? null });
 
@@ -53,6 +54,7 @@ interface Card {
   target: number | null;
   unit: string;
   mode: PrescriptionMode | null;
+  load: LoadKind | null;
   session: Session;
   what: { slug: string | null; subPattern: string | null; muscles: string[]; tier: string | null };
   /** warmup / primer / main / secondary / accessory / core / finisher; null for module workouts, which have no blocks. */
@@ -98,7 +100,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
   if (isProgramSession) {
     const { data: rows } = await supabase
       .from("user_program_day_exercises")
-      .select("*, exercise:exercises(id, name, prescription_mode, setting, slug, exercise_tier, sub_pattern, muscle_groups)")
+      .select("*, exercise:exercises(id, name, prescription_mode, required_equipment, setting, slug, exercise_tier, sub_pattern, muscle_groups)")
       .eq("program_day_id", progressLog.day!.id)
       .order("order_index");
     cards = (rows ?? []).map((r) => ({
@@ -112,6 +114,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
       target: r.target_weight != null ? Number(r.target_weight) : null,
       unit: r.weight_unit,
       mode: (r.exercise as unknown as ExerciseMeta)?.prescription_mode ?? null,
+      load: loadKind((r.exercise as unknown as ExerciseMeta)?.prescription_mode, (r.exercise as unknown as ExerciseMeta)?.required_equipment),
       session: logSession ?? (r.setting === "field" ? "field" : r.setting === "recovery" ? "recovery" : "weight_room"),
       what: whatOf(r.exercise as unknown as ExerciseMeta),
       block: r.block ?? null,
@@ -120,7 +123,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
   } else {
     const { data: workoutExercises } = await supabase
       .from("workout_exercises")
-      .select("*, exercise:exercises(id, name, prescription_mode, setting, slug, exercise_tier, sub_pattern, muscle_groups)")
+      .select("*, exercise:exercises(id, name, prescription_mode, required_equipment, setting, slug, exercise_tier, sub_pattern, muscle_groups)")
       .eq("workout_id", progressLog.workout!.id)
       .order("order_index");
     cards = (workoutExercises ?? []).map((we) => {
@@ -138,6 +141,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
         target: firstWeight != null ? Number(firstWeight) : null,
         unit: own[0]?.weight_unit ?? "lb",
         mode: ex?.prescription_mode ?? null,
+        load: loadKind(ex?.prescription_mode, ex?.required_equipment),
         session: sessionOf(ex),
         what: whatOf(ex),
         block: null,
@@ -220,7 +224,8 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
             {cards.map((c) => {
               const range = parseRepRange(c.reps);
               const prev = c.exerciseId ? last.get(c.exerciseId) : undefined;
-              const loaded = c.mode === "loaded" || c.logs.some((l) => l.weight != null);
+              // carries and sleds take a weight too; throws are about speed, so they don't ask for one
+              const loaded = (c.load === "weight" && c.mode !== "ballistic") || c.logs.some((l) => l.weight != null);
               const ticked = c.logs.filter((l) => l.completed).length;
 
               if (c.session === "field") {
@@ -253,7 +258,7 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
               const sets: LoggerSet[] = c.logs.map((l, i) => ({
                 id: l.id,
                 setNumber: l.set_number,
-                previous: prev && prev.reps[i] != null ? `${prev.weight != null ? `${prev.weight} × ` : ""}${prev.reps[i]}` : null,
+                previous: prev && !range ? `${prev.weight} ${prev.unit}` : prev && prev.reps[i] != null ? `${prev.weight != null ? `${prev.weight} × ` : ""}${prev.reps[i]}` : null,
                 reps: l.reps_completed ?? range?.max ?? null,
                 weight: l.weight != null ? Number(l.weight) : c.target,
                 completed: l.completed,
@@ -268,9 +273,9 @@ export default async function LogWorkoutPage({ params }: { params: Promise<{ pro
                   restSeconds={c.rest}
                   lastTime={
                     prev
-                      ? `Last time: ${prev.weight} ${prev.unit} × ${prev.reps.join(", ")}`
+                      ? `Last time: ${prev.weight} ${prev.unit}${range ? ` × ${prev.reps.join(", ")}` : ""}`
                       : loaded && c.target == null
-                        ? "First time: pick a weight you can lift for all the reps with about 2 left in the tank. Abase remembers it and builds from there."
+                        ? (range ? "First time: pick a weight you can lift for all the reps with about 2 left in the tank. Abase remembers it and builds from there." : "First time: pick a weight you can control the whole way. Abase shows it to you next time.")
                         : null
                   }
                   countsReps={!!range}

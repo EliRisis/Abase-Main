@@ -1,3 +1,4 @@
+import { loadKind } from "@/lib/equipment";
 import { CheckCircle2, ChevronLeft, ChevronRight, Clock } from "@/components/icons";
 import { PositionIcon } from "@/components/icons/app-icon";
 import Link from "next/link";
@@ -68,7 +69,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const [{ data: dayRaw }, { data: positionRow }, { data: logs }, { data: checkin }, recent] = await Promise.all([
     supabase
       .from("user_program_days")
-      .select("*, user_program_day_exercises(*, exercise:exercises(slug, exercise_tier, sub_pattern, muscle_groups, warmup_role, movement_pattern, prescription_mode, description, equipment))")
+      .select("*, user_program_day_exercises(*, exercise:exercises(slug, exercise_tier, sub_pattern, muscle_groups, warmup_role, movement_pattern, prescription_mode, description, equipment, required_equipment))")
       .in("id", ids),
     program.position_id ? supabase.from("positions").select("name, slug").eq("id", program.position_id).maybeSingle() : Promise.resolve({ data: null }),
     supabase.from("progress_logs").select("program_day_id, completed_at").eq("user_id", user.id).in("program_day_id", ids),
@@ -115,6 +116,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         subPattern: r.exercise?.sub_pattern ?? null,
         muscles: r.exercise?.muscle_groups ?? null,
         tier: r.exercise?.exercise_tier ?? null,
+        load: loadKind(r.exercise?.prescription_mode, r.exercise?.required_equipment),
         loadReason: t && t.action !== "start" ? t.reason : null,
       };
     });
