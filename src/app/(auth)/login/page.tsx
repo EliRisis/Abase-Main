@@ -17,6 +17,16 @@ function NextField() {
   return next ? <input type="hidden" name="next" value={next} /> : null;
 }
 
+/** Shown after an email link was opened on another device than the one that signed up. */
+function ConfirmedNote() {
+  if (useSearchParams().get("confirmed") !== "1") return null;
+  return (
+    <p className="surface-inset px-3 py-3 text-body" role="status">
+      Your email is confirmed. Log in here, or go back to the device you signed up on.
+    </p>
+  );
+}
+
 export default function LoginPage() {
   const [state, formAction, isPending] = useActionState(logInAction, initialState);
 
@@ -26,6 +36,10 @@ export default function LoginPage() {
         <h1 className="text-title">Welcome back</h1>
         <p className="mt-1 text-body text-muted">Log in to keep training.</p>
       </div>
+
+      <Suspense fallback={null}>
+        <ConfirmedNote />
+      </Suspense>
 
       <GoogleButton />
 
