@@ -4,8 +4,12 @@
 // conditioning slot. Admin-defined per-(exercise, role) rows override the defaults.
 import type { ExperienceLevel, IntensityLevel, PrescriptionMode } from "../database.types";
 import type { Attribute } from "./attributes";
+import { drillPlan } from "./field";
 
-export type Block = "warmup" | "main" | "secondary" | "accessory" | "finisher";
+export type Block = "warmup" | "primer" | "main" | "secondary" | "accessory" | "core" | "finisher";
+
+/** Working sets a gym block may carry: a main lift gets the most, an accessory the least. */
+export const GYM_BLOCK_SETS: Partial<Record<Block, [number, number]>> = { primer: [2, 4], main: [3, 5], secondary: [3, 4], accessory: [2, 4], core: [2, 3], finisher: [2, 4] };
 
 export interface RolePrescription {
   sets: number;
@@ -30,6 +34,8 @@ export interface RxContext {
   goEasy?: boolean;
   /** This role is one of the athlete's "extra focus" areas: one more set on main and secondary work. */
   focus?: boolean;
+  /** Conditioning is dosed for the sport: a lineman rests like between plays, a midfielder barely does. */
+  who?: { positionSlug?: string; sportSlug?: string };
 }
 
 interface Base {
@@ -119,12 +125,12 @@ const MODERATE_OVERRIDE: Partial<Record<PrescriptionMode, Partial<Record<Attribu
     agility: { sets: 4, reps: "1 rep, controlled", rest: 60, cue: "Technique first, about 85% effort" },
   },
   ballistic: {
-    power: { sets: 3, reps: "5", rest: 75, cue: "Crisp, submaximal jumps: stick every landing" },
+    power: { sets: 3, reps: "5", rest: 75, cue: "Crisp and submaximal: every rep fast and clean" },
   },
 };
 
 /** Drills run as a set course: one run through is the rep, whatever its length. */
-const COURSE_DRILL = /(ladder|shuffle|footwork|shuttle|gasser|reaction|mirror|closeout|cone|\b(t|w|y|l|box|drop-step|pocket slide|5-0-5)[- ]drill\b|5-0-5|figure-8|zig-zag|court line)/i;
+const COURSE_DRILL = /(\bdrill\b|footwork|route run|burst|full-court|half-court|court tempo|court width|court repeat|baseline shuttle|home-to-first|base-path|round-the-bases|ladder|shuffle|footwork|shuttle|gasser|reaction|mirror|closeout|cone|\b(t|w|y|l|box|drop-step|pocket slide|5-0-5)[- ]drill\b|5-0-5|figure-8|zig-zag|court line)/i;
 
 /** The distance a drill is named for, "1 rep" for a course, or null to keep the general rule. */
 export function drillDistance(name: string): string | null {
@@ -143,6 +149,8 @@ function tempoCue(tempo: string | null): string | null {
   return tempo;
 }
 
+const GO_EASY = "you flagged an area this loads, so go lighter and stop well short of discomfort";
+
 /** Sets-only scaling used for volume, level and go-easy. Never below 1 (2 for main lifts unless heavily cut). */
 function scaleSets(sets: number, ctx: RxContext): number {
   let s = sets;
@@ -157,7 +165,9 @@ function scaleSets(sets: number, ctx: RxContext): number {
 
 /** Secondary and accessory lifts are not prescribed like the main lift of the day. */
 function blockAdjust(base: Base, mode: PrescriptionMode, role: Attribute, block: Block): Base {
-  if (block === "main" || block === "warmup") return base;
+  if (block === "main") return base;
+  if (block === "primer") return { ...base, sets: Math.min(base.sets, 3) };
+  if (block === "core") return { ...base, sets: Math.min(3, Math.max(2, base.sets - (mode === "loaded" ? 1 : 0))) };
   if (mode === "loaded" && role === "strength") {
     return block === "secondary"
       ? { sets: 3, reps: "6-8", rest: 90, load: 75 }
@@ -168,7 +178,7 @@ function blockAdjust(base: Base, mode: PrescriptionMode, role: Attribute, block:
 }
 
 export function prescribe(
-  exercise: { mode: PrescriptionMode; name: string },
+  exercise: { mode: PrescriptionMode; name: string; slug?: string | null; warmupRole?: string | null; tier?: string | null },
   role: Attribute,
   ctx: RxContext,
   override?: RolePrescription | null,
@@ -176,6 +186,21 @@ export function prescribe(
   const table = BASE_HIGH[exercise.mode];
   let base: Base = table[role] ?? table._;
   const moderate = ctx.intensity !== "high";
+
+  // field and court drills carry their own distance, sets and rest (field.ts); their how-to line replaces the general cue
+  const plan = override ? null : drillPlan(exercise.slug, role, ctx.who);
+  if (plan) {
+    const pace = plan.kind === "start" || plan.kind === "top" || plan.kind === "cut";
+    // conditioning that finishes another day stays short; on its own day it gets every set
+    const full = ctx.block === "finisher" && plan.sets > 4 ? plan.sets - 2 : plan.sets;
+    const sets = moderate && full > 2 ? full - (plan.kind === "skill" ? 0 : 1) : full;
+    const parts = [moderate && pace ? "At about 90 percent effort today" : null, ctx.goEasy ? GO_EASY : null].filter(Boolean);
+    return {
+      // one run-through is never worth setting up for, except a steady run or a flagged area
+      sets: plan.sets === 1 ? 1 : ctx.intensity === "low" ? Math.min(2, scaleSets(sets, ctx)) : ctx.goEasy ? scaleSets(sets, ctx) : Math.max(2, scaleSets(sets, ctx)),
+      reps: plan.dose, restSeconds: plan.rest, loadPct: null, note: parts.length ? parts.join(" · ") : null,
+    };
+  }
 
   if (override) {
     base = { sets: override.sets, reps: override.reps, rest: base.rest ?? null, load: override.loadPct ?? undefined, cue: tempoCue(override.tempo) ?? base.cue };
@@ -188,19 +213,21 @@ export function prescribe(
 
   if (!override) base = blockAdjust(base, exercise.mode, role, ctx.block);
   let sets = scaleSets(base.sets, ctx);
-  if (ctx.block === "warmup") sets = Math.min(sets, 2);
   let loadPct = base.load ?? null;
   if (ctx.level === "beginner" && loadPct) loadPct = Math.max(30, loadPct - 5);
   if (ctx.goEasy && loadPct) loadPct = Math.max(30, loadPct - 15);
   if (ctx.intensity === "low" && exercise.mode !== "mobility" && exercise.mode !== "steady") sets = Math.min(sets, 2);
   // only the general "N yd" defaults are replaced; an admin override or a timed prescription stands
-  const reps = !override && exercise.mode === "drill" && / yd$/.test(base.reps) ? (drillDistance(exercise.name) ?? base.reps) : base.reps;
+  // a position drill is a run through a set course: one rep, whatever its length
+  const reps = !override && exercise.mode === "drill" && / yd$/.test(base.reps) ? (drillDistance(exercise.name) ?? (exercise.tier === "skill" ? "1 rep" : base.reps)) : base.reps;
   if (parseInt(reps, 10) >= 300) sets = Math.min(sets, 3);
+  // a steady run is one continuous effort
+  if (exercise.mode === "steady") sets = 1;
 
   const parts: string[] = [];
   parts.push(base.cue ?? CUE[role]);
   if (loadPct && exercise.mode === "loaded") parts.push(`about ${loadPct}% of your max`);
-  if (ctx.goEasy) parts.push("you flagged an area this loads, so go lighter and stop well short of discomfort");
+  if (ctx.goEasy) parts.push(GO_EASY);
   const note = parts.join(" · ").slice(0, 200);
 
   return { sets, reps, restSeconds: base.rest ?? null, loadPct, note };
@@ -217,13 +244,27 @@ const MINUTES_PER_SET: Record<PrescriptionMode, number> = {
   mobility: 1.8,
 };
 
-export function estimateMinutes(items: { mode: PrescriptionMode; sets: number; reps: string }[]): number {
-  let total = 0;
-  for (const i of items) {
-    if (i.mode === "steady") {
-      const m = /(\d+)\s*min/.exec(i.reps);
-      total += m ? Number(m[1]) : 10;
-    } else total += i.sets * MINUTES_PER_SET[i.mode];
-  }
+/** In the gym the block decides the pace: long rests on a main lift, accessories and core paired up. */
+const GYM_MINUTES_PER_SET: Partial<Record<Block, number>> = { primer: 1.6, main: 3, secondary: 2.25, accessory: 1.5, core: 1.25 };
+
+/** Doing one set of a field drill and getting back to the start. */
+const WORK_SECONDS = 20;
+
+interface Timed { mode: PrescriptionMode; sets: number; reps: string; block?: Block; /** Field and court work: the rest is most of the time. */ restSeconds?: number | null }
+
+/** Unrounded minutes for one exercise. */
+export function minutesOf(i: Timed): number {
+  const named = /(\d+)\s*min/.exec(i.reps);
+  if (i.mode === "steady") return named ? Number(named[1]) : 10;
+  if (i.restSeconds) return (i.sets * (i.restSeconds + WORK_SECONDS)) / 60;
+  if (i.mode === "drill" && named) return i.sets * Number(named[1]);
+  const pace = i.block ? GYM_MINUTES_PER_SET[i.block] : undefined;
+  // only weights need the longer rests; a bodyweight main lift keeps its own pace
+  return i.sets * (pace !== undefined && (i.mode === "loaded" || pace < MINUTES_PER_SET[i.mode]) ? pace : MINUTES_PER_SET[i.mode]);
+}
+
+/** `extra` = minutes that are not in the list, such as the warm-up routine. */
+export function estimateMinutes(items: Timed[], extra = 0): number {
+  const total = items.reduce((s, i) => s + minutesOf(i), extra);
   return Math.min(120, Math.max(10, Math.round(total / 5) * 5));
 }

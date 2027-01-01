@@ -7,12 +7,12 @@ import { addDays } from "@/lib/program/periodization";
 export const metadata = { title: "Coach settings" };
 
 export default async function CoachPage() {
-  const { supabase, user } = await requireOnboardedProfile();
-  const athlete = await loadAthlete(supabase, user.id);
+  // the profile (and its target date) comes from the layout's cached read
+  const { supabase, user, profile } = await requireOnboardedProfile();
+  const athlete = await loadAthlete(supabase, user.id, undefined, profile);
   if (!athlete) return null;
   const upcoming = athlete.events.filter((e) => e.date >= addDays(athlete.today, -1));
-  const { data: profile } = await supabase.from("profiles").select("target_date, target_event").eq("id", user.id).single();
-  const target = profile?.target_date ? { date: profile.target_date, event: profile.target_event } : null;
+  const target = profile.target_date ? { date: profile.target_date, event: profile.target_event } : null;
 
   return (
     <div className="flex flex-col gap-page">

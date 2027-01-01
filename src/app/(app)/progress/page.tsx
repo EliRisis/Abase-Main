@@ -1,7 +1,8 @@
 import { CalendarCheck, Flame, ListChecks, LineChart } from "@/components/icons";
 import Link from "next/link";
 import { SessionIcon } from "@/components/session/session-ui";
-import { SESSION_SHORT, type Session } from "@/lib/program/sessions";
+import type { Session } from "@/lib/program/sessions";
+import { loadUserSurface, sessionShort } from "@/lib/program/surface";
 import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 import { daysAgoLabel, computeStreak } from "@/lib/progress-stats";
 import type { Tables } from "@/lib/database.types";
@@ -22,6 +23,7 @@ interface CompletedLog {
 
 export default async function ProgressPage() {
   const { supabase, user } = await requireOnboardedProfile();
+  const SESSION_SHORT = sessionShort(await loadUserSurface(supabase, user.id));
 
   const { data: completedLogs } = (await supabase
     .from("progress_logs")

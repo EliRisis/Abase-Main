@@ -220,7 +220,6 @@ export const Sun = make(
 export const Moon = make("Moon", <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.8 6.8 0 0 0 10.5 10.5z" />);
 export const Bolt = PowerIcon;
 export const Shield = make("Shield", <path d="M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z" />);
-export const ShieldCheck = make("ShieldCheck", <path d="M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6zM8.5 12l2.5 2.5 4.5-5" />);
 export const MailCheck = make(
   "MailCheck",
   <>
@@ -239,7 +238,7 @@ export const LayoutDashboard = make("LayoutDashboard", <path d="M3 3h8v10H3zM13 
 export const Shapes = make("Shapes", <path d="M12 3l-8 8h16zM4 14h7v7H4zM17.5 17.5m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0" />);
 
 import type { ComponentType } from "react";
-import type { ModuleCategory, TrainingAttribute } from "@/lib/database.types";
+import type { TrainingAttribute } from "@/lib/database.types";
 
 export const ATTRIBUTE_ICON: Record<TrainingAttribute, ComponentType<IconProps>> = {
   speed: SpeedIcon,
@@ -249,13 +248,4 @@ export const ATTRIBUTE_ICON: Record<TrainingAttribute, ComponentType<IconProps>>
   coordination: CoordinationIcon,
   conditioning: AttrConditioningIcon,
   mobility: AttrMobilityIcon,
-};
-
-export const CATEGORY_ICON: Record<ModuleCategory, ComponentType<IconProps>> = {
-  strength: WeightRoomIcon,
-  speed_acceleration: SpeedIcon,
-  agility_cod: AgilityIcon,
-  conditioning: ConditioningIcon,
-  mobility_injury_prevention: MobilityIcon,
-  position_skill: CoordinationIcon,
 };

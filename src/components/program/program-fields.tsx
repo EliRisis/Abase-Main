@@ -19,6 +19,8 @@ export interface BuildDefaults {
   gymDays: number | null;
   fieldDays: number | null;
   sessionMinutes: number | null;
+  /** Court for basketball, field for everything else. */
+  surface?: "court" | "field";
 }
 
 export interface PositionOption {

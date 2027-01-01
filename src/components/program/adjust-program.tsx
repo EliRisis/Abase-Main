@@ -19,9 +19,11 @@ const initialState: ActionResult = {};
 export function AdjustProgram({
   positions,
   initial,
+  surface,
   onDone,
 }: {
   positions: PositionOption[];
+  surface?: "court" | "field";
   initial: { positionId: string; secondaryId: string | null; phase: TrainingPhase; focus: TrainingAttribute[]; gymDays: number; fieldDays: number };
   onDone: () => void;
 }) {
@@ -74,7 +76,7 @@ export function AdjustProgram({
         <input type="hidden" name="phase" value={phase} />
       </div>
 
-      <DaysPerWeek gym={gymDays} field={fieldDays} onGym={setGymDays} onField={setFieldDays} />
+      <DaysPerWeek gym={gymDays} field={fieldDays} onGym={setGymDays} onField={setFieldDays} surface={surface} />
 
       <FocusPicker focus={focus} setFocus={setFocus} />
 

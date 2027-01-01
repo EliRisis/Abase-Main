@@ -19,6 +19,9 @@ export async function GET(request: Request) {
     if (!error) {
       return NextResponse.redirect(`${origin}${next}`);
     }
+    // Signed up on the phone, opened the email on the computer: Supabase has already confirmed the address (it only sends
+    // a code after that), but only the browser that signed up can turn the code into a session. So: confirmed, now log in.
+    if (searchParams.get("from") === "email") return NextResponse.redirect(`${origin}/login?confirmed=1`);
   }
 
   return NextResponse.redirect(`${origin}/auth/error`);

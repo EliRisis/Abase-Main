@@ -42,11 +42,6 @@ export const isDue = (p: Pointer, today: string): boolean => p.doneOn !== null &
 /** Is (cycle, day) before the pointer, i.e. already behind the athlete? */
 export const isBehind = (cycle: number, day: number, p: Pointer): boolean => cycle < p.cycle || (cycle === p.cycle && day < p.day);
 
-/** e.g. "Sep 27". */
-export function monthDayLabel(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-}
-
 /** Older sessions stored "Gym: " / "Field: " on the title; the room is now shown by the tab and icon instead. */
 export function sessionTitle(title: string | null): string {
   return (title ?? "Session").replace(/^(Gym|Field):\s*/, "");

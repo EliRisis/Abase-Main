@@ -1,3 +1,4 @@
+import { loadKind } from "@/lib/equipment";
 import { PositionIcon } from "@/components/icons/app-icon";
 import { Flag, HeartPulse, Target, TrendingUp } from "@/components/icons";
 import Link from "next/link";
@@ -5,14 +6,15 @@ import { AttributeBars } from "@/components/program/attribute-bars";
 import { NewBlockForm, ProgramControls } from "@/components/program/program-controls";
 import { ShowMoreWeeks } from "@/components/session/show-more-weeks";
 import { TrackTabs } from "@/components/session/track-tabs";
-import { SessionExercises, type ExerciseLine } from "@/components/session/session-exercises";
+import { SessionExercises, TrainsLine, type ExerciseLine } from "@/components/session/session-exercises";
 import { SessionIcon } from "@/components/session/session-ui";
 import { requireOnboardedProfile } from "@/lib/auth/require-profile";
 import { diffDays } from "@/lib/program/periodization";
 import { isBehind, pointerOf, sessionTitle } from "@/lib/program/schedule";
 import { type Session } from "@/lib/program/sessions";
 import type { Track } from "@/lib/program/assembler";
-import { loadReadyAthlete, type DayExerciseRow } from "@/lib/program/service";
+import { dayTargets, loadReadyAthlete, type DayExerciseRow } from "@/lib/program/service";
+import { loadUserSurface, surfaceWord } from "@/lib/program/surface";
 import { ATTRIBUTES, ATTRIBUTE_LABEL, BODY_AREA_LABEL, INTENSITY_LABEL, PHASE_LABEL, SIDE_LABEL } from "@/lib/training";
 import { cn } from "@/lib/utils";
 import type { Json, Tables, TrainingAttribute } from "@/lib/database.types";
@@ -31,13 +33,15 @@ const asRationale = (j: Json): Rationale => (j && typeof j === "object" && !Arra
 export default async function ProgramPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
   const { welcome } = await searchParams;
   const { supabase, user, profile } = await requireOnboardedProfile();
-  const athlete = await loadReadyAthlete(supabase, user.id);
-  const program = athlete?.activeProgram ?? null;
-  const [{ data: sportPositions }, { count: archivedCount }] = await Promise.all([
+  // the athlete load and these two lookups are independent, so they run together
+  const [athlete, { data: sportPositions }, { count: archivedCount }] = await Promise.all([
+    loadReadyAthlete(supabase, user.id, profile),
     supabase.from("positions").select("id, name, slug").eq("sport_id", profile.sport_id ?? "").order("name"),
     supabase.from("user_programs").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "archived"),
   ]);
+  const program = athlete?.activeProgram ?? null;
   const positions = sportPositions ?? [];
+  const surface = await loadUserSurface(supabase, user.id);
   const defaults = {
     positionId: program?.position_id ?? profile.position_id,
     secondaryPositionId: program ? program.secondary_position_id : profile.secondary_position_id,
@@ -45,6 +49,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
     gymDays: program?.gym_days ?? profile.gym_days,
     fieldDays: program?.field_days ?? profile.field_days,
     sessionMinutes: program?.session_minutes ?? profile.session_minutes,
+    surface,
   };
   const nameOf = (id: string | null) => positions.find((p) => p.id === id)?.name ?? "your position";
   const slugOf = (id: string | null) => positions.find((p) => p.id === id)?.slug ?? null;
@@ -90,18 +95,21 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
       focus={emphasisAttrs}
       current={current}
       archivedCount={archivedCount ?? 0}
-      summary={`${nameOf(defaults.positionId)}${defaults.secondaryPositionId ? ` + ${nameOf(defaults.secondaryPositionId)}` : ""} · ${PHASE_LABEL[program.phase]}${defaults.gymDays ? ` · ${defaults.gymDays} gym, ${defaults.fieldDays} field days` : ""}${defaults.sessionMinutes ? ` · ${defaults.sessionMinutes} min` : ""}`}
+      summary={`${nameOf(defaults.positionId)}${defaults.secondaryPositionId ? ` + ${nameOf(defaults.secondaryPositionId)}` : ""} · ${PHASE_LABEL[program.phase]}${defaults.gymDays ? ` · ${defaults.gymDays} gym, ${defaults.fieldDays} ${surface} days` : ""}${defaults.sessionMinutes ? ` · ${defaults.sessionMinutes} min` : ""}`}
     />
   );
 
   // the current cycle of each track and everything after it
-  const { data: blockRaw } = await supabase
-    .from("user_program_days")
-    .select("*, user_program_day_exercises(*, exercise:exercises(slug, movement_pattern, prescription_mode, description, equipment))")
-    .eq("program_id", program.id)
-    .gte("week_number", Math.min(program.gym_cycle, program.field_cycle))
-    .order("week_number")
-    .order("day_number");
+  const [{ data: blockRaw }, { data: userPlan }] = await Promise.all([
+    supabase
+      .from("user_program_days")
+      .select("*, user_program_day_exercises(*, exercise:exercises(slug, exercise_tier, sub_pattern, muscle_groups, warmup_role, movement_pattern, prescription_mode, description, equipment, required_equipment))")
+      .eq("program_id", program.id)
+      .gte("week_number", Math.min(program.gym_cycle, program.field_cycle))
+      .order("week_number")
+      .order("day_number"),
+    supabase.from("user_plans").select("id, plan:plans(name)").eq("user_id", user.id).eq("status", "active").maybeSingle(),
+  ]);
   const blockDays = ((blockRaw ?? []) as unknown as DayRow[]).map((d) => ({
     ...d,
     user_program_day_exercises: [...(d.user_program_day_exercises ?? [])].sort((a, b) => a.order_index - b.order_index),
@@ -122,20 +130,33 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
     return isCurrent ? p.doneOn !== null : dayLogs(d.id).some((l) => l.completed_at) || isBehind(d.week_number, d.day_number, p);
   };
 
-  const lineFor = (r: DayExerciseRow): ExerciseLine => ({
-    id: r.id,
-    name: r.exercise_name,
-    block: r.block,
-    sets: r.sets,
-    reps: r.reps,
-    restSeconds: r.rest_seconds,
-    targetWeight: r.target_weight != null ? Number(r.target_weight) : null,
-    unit: r.weight_unit,
-    note: r.rx_note,
-    pattern: r.exercise?.movement_pattern as ExerciseLine["pattern"],
+  // the day that is up in each track shows the same weights as Today; later days get theirs when they come up
+  const upNow = blockDays.filter((d) => {
+    const p = pointerOf(program, trackOf(d));
+    return d.week_number === p.cycle && d.day_number === p.day;
   });
+  const targetsByDay = new Map(await Promise.all(upNow.map(async (d) => [d.id, await dayTargets(supabase, user.id, d.user_program_day_exercises, today)] as const)));
 
-  const { data: userPlan } = await supabase.from("user_plans").select("id, plan:plans(name)").eq("user_id", user.id).eq("status", "active").maybeSingle();
+  const lineFor = (r: DayExerciseRow): ExerciseLine => {
+    const t = r.exercise_id ? targetsByDay.get(r.program_day_id)?.get(r.exercise_id) : undefined;
+    return {
+      id: r.id,
+      name: r.exercise_name,
+      block: r.block,
+      sets: r.sets,
+      reps: r.reps,
+      restSeconds: r.rest_seconds,
+      targetWeight: t?.weight ?? (r.target_weight != null ? Number(r.target_weight) : null),
+      unit: t?.unit ?? r.weight_unit,
+      note: r.rx_note,
+      slug: r.exercise?.slug ?? null,
+      subPattern: r.exercise?.sub_pattern ?? null,
+      muscles: r.exercise?.muscle_groups ?? null,
+      tier: r.exercise?.exercise_tier ?? null,
+      load: loadKind(r.exercise?.prescription_mode, r.exercise?.required_equipment),
+    };
+  };
+
   const modulePlan = (userPlan?.plan as unknown as { name: string } | null) ?? null;
 
   const weekProfile = weekDays.length
@@ -172,6 +193,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
                 {d.est_minutes ? ` · ~${d.est_minutes} min` : ""}
                 {done ? " · done" : ""}
               </span>
+              <TrainsLine rows={lines} className="mt-1" />
             </span>
             <span className="flex shrink-0 items-center gap-2 text-foreground">
               {done ? (
@@ -186,7 +208,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
           <div className="flex flex-col gap-section border-t border-border p-card-sm">
             {d.note && <p className="text-caption text-muted">{d.note}</p>}
             {d.why_note && <WhyNote position={positionName} text={d.why_note} />}
-            <SessionExercises session={track} lines={lines} />
+            <SessionExercises session={track} lines={lines} warmup="closed" />
           </div>
         </details>
       );
@@ -207,9 +229,9 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
     };
 
     return (
-      <section className="flex flex-col gap-section" aria-label={`${track === "field" ? "Field" : "Gym"} days`}>
+      <section className="flex flex-col gap-section" aria-label={`${track === "field" ? surfaceWord(surface) : "Gym"} days`}>
         {legacy ? null : rows.length === 0 ? (
-          <p className="text-body text-muted">No {track === "field" ? "field / court" : "gym"} days yet.</p>
+          <p className="text-body text-muted">No {track === "field" ? surface : "gym"} days yet.</p>
         ) : (
           <ShowMoreWeeks initial={cycles.slice(0, 1).map(group)} more={cycles.slice(1).map(group)} />
         )}
@@ -301,7 +323,7 @@ export default async function ProgramPage({ searchParams }: { searchParams: Prom
         )}
       </div>
 
-      <TrackTabs defaultTrack={defaultTrack} field={trackPanel("field")} gym={trackPanel("weight_room")} />
+      <TrackTabs surface={surface} defaultTrack={defaultTrack} field={trackPanel("field")} gym={trackPanel("weight_room")} />
 
       <section className="flex flex-col gap-3 surface-card p-card">
         <h2 className="text-heading">What this cycle trains</h2>

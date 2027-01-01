@@ -1,0 +1,610 @@
+ABASE PROGRAM AUDIT   groups: anatomy, coverage, warmup, core, court, field
+exercises in library: 209, positions: 14
+
+MATRIX: 504 programs (14 positions x 4 phases x 3 levels x 3 equipment profiles, day counts rotated), 4 cycles each
+VIOLATIONS: 140550
+   42656  warmup.part
+   13860  gym.sets-range
+   10664  warmup.count
+   10169  warmup.misplaced
+    7010  warmup.item
+    5580  gym.main-eligible
+    5428  gym.accessory-count
+    5428  gym.core-count
+    5428  core.in-warmup
+    5236  field.position-skill
+    5236  field.quality
+    3438  coverage.pattern
+    3150  field.speed-count
+    3004  gym.secondary-count
+    2728  gym.main-count
+    1767  court.incompatible
+    1512  coverage.unmapped
+    1512  core.categories
+    1331  coverage.pull-push
+     947  field.plyo-count
+     931  core.count
+     880  field.mobility-in-training
+     637  core.variety
+     617  coverage.balance
+     561  core.field-count
+     432  core.rotational
+     374  coverage.group
+      34  field.contacts
+
+EXISTING validateProgram RULES ACROSS THE MATRIX: {"same-pattern-consecutive":28}
+
+ONE EXAMPLE PER RULE
+  [gym.main-count] Center | off_season | beginner | full | 2g/2f: cycle 1 gym day 1: 3 main lifts (full_strength)
+  [gym.secondary-count] Center | off_season | beginner | full | 2g/2f: cycle 1 gym day 1: 1 secondary
+  [gym.accessory-count] Center | off_season | beginner | full | 2g/2f: cycle 1 gym day 1: 5 accessory
+  [gym.core-count] Center | off_season | beginner | full | 2g/2f: cycle 1 gym day 1: 0 core
+  [gym.main-eligible] Center | off_season | beginner | full | 2g/2f: cycle 1 gym day 2: Medicine Ball Scoop Toss is not a main-lift exercise
+  [gym.sets-range] Center | off_season | beginner | full | 2g/2f: cycle 4 gym day 1: Barbell Hip Thrust secondary 1 sets
+  [coverage.group] Center | off_season | beginner | full | 2g/2f: cycle 1 (2 gym days): Back trained 1x, needs 2
+  [coverage.pattern] Center | off_season | beginner | full | 2g/2f: cycle 1 (2 gym days): single_leg appears 0x, needs 1
+  [coverage.pull-push] Center | off_season | beginner | full | 2g/2f: cycle 2: 7 pull sets vs 11 push sets
+  [coverage.balance] Center | off_season | beginner | full | 2g/2f: cycle 3: Back 7, Chest 9, Shoulders 8, Quads 6, Hamstrings 10, Glutes 16
+  [coverage.unmapped] Center | off_season | beginner | full | 2g/2f: Deep Squat Hold maps to no muscle group (Hips, Ankles)
+  [warmup.part] Center | off_season | beginner | full | 2g/2f: cycle 1 gym day 1: no raise item
+  [warmup.count] Center | off_season | beginner | full | 2g/2f: cycle 1 gym day 1: 2 warm-up items
+  [warmup.item] Center | off_season | beginner | full | 2g/2f: cycle 1 gym day 1: Pallof Press is not a warm-up exercise
+  [warmup.misplaced] Center | off_season | beginner | full | 2g/2f: cycle 1 court day 1: Suicide Ladder Run outside the warm-up
+  [core.in-warmup] Center | off_season | beginner | full | 2g/2f: cycle 1 gym day 1: Pallof Press in the warm-up
+  [core.categories] Center | off_season | beginner | full | 2g/2f: cycle 1: 1 core categories, needs 3
+  [core.variety] Center | off_season | beginner | full | 2g/2f: cycle 2 gym day 2: core categories repeat (?, ?)
+  [court.incompatible] Center | off_season | beginner | full | 2g/2f: cycle 1 court day 1: Resisted Sled Sprint does not fit a court
+  [field.speed-count] Center | off_season | beginner | full | 2g/2f: cycle 1 court day 1: 4 speed/agility drills
+  [field.position-skill] Center | off_season | beginner | full | 2g/2f: cycle 1 court day 1: no position-specific drill
+  [core.count] Center | off_season | beginner | dumbbells+bench | 3g/4f: cycle 1 gym day 2: 0 core exercises
+  [core.field-count] Center | off_season | beginner | dumbbells+bench | 3g/4f: cycle 1 court day 3: 2 core items on a field day
+  [field.plyo-count] Center | off_season | beginner | dumbbells+bench | 3g/4f: cycle 1 court day 3: 4 plyometrics
+  [field.quality] Center | off_season | beginner | dumbbells+bench | 3g/4f: cycle 1: no agility work
+  [field.mobility-in-training] Center | off_season | beginner | bodyweight+bands | 4g/6f: cycle 1 court day 1: 1 mobility items in a training session
+  [field.contacts] Center | off_season | advanced | full | 5g/4f: cycle 1 court day 4: 164 ground contacts
+  [core.rotational] Infielder | off_season | beginner | full | 3g/5f: cycle 1: no rotational power work for a rotational position
+
+SAMPLE COACH SHEETS (cycle 1)
+==============================================================================
+Quarterback, 3 gym days, 3 field days
+==============================================================================
+GYM DAY 1: Hamstrings and Shoulders [gym_power, high, ~65 min]
+  WARMUP    Sleeper Stretch                    2 x 45 s                rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Pallof Press                       2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+  MAIN      Medicine Ball Scoop Toss           4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Push Press                         4 x 3                   rest 2:00  (Explosive: move fast, stop the set if speed drops · about 70)
+  ACCESSORY Conventional Deadlift              4 x 2-4                 rest 2:30  (Controlled reps, full rest between sets · about 87% of your )
+  ACCESSORY Turkish Get-Up                     2 x 5 / side            rest 1:00  (Slow and controlled, light weight, own every position)
+  ACCESSORY Cable Chest Fly                    3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Cable Curl                         3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Dumbbell Shrug                     3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Backward Sled Drag                 3 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+  ACCESSORY Hamstring Slider Curl              2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+
+GYM DAY 2: Chest and Arms [full_strength, moderate, ~55 min]
+  WARMUP    World's Greatest Stretch           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Bird Dog                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Front Squat                        3 x 3-5                 rest 2:30  (Controlled reps, full rest between sets · about 72% of your )
+  MAIN      Dumbbell Bench Press               3 x 8-10                rest 1:30  (Controlled reps, full rest between sets · about 70% of your )
+  MAIN      Barbell Row                        3 x 5-8                 rest 2:30  (Controlled reps, full rest between sets · about 65% of your )
+  SECONDARY Kettlebell Swing                   3 x 6-8                 rest 1:30  (Controlled reps, full rest between sets · about 75% of your )
+  ACCESSORY Ab Wheel Rollout                   2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Dumbbell Chest Fly                 3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Parallel Bar Dip                   2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Push-Up                            2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Inverted Row                       2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+
+GYM DAY 3: Quads and Glutes [gym_power, high, ~55 min]
+  WARMUP    Shoulder CARs                      2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Dead Bug                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Barbell Hip Thrust                 4 x 3                   rest 2:00  (Explosive: move fast, stop the set if speed drops · about 65)
+  SECONDARY Medicine Ball Rotational Throw     4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Trap Bar Deadlift                  4 x 3-5                 rest 2:30  (Controlled reps, full rest between sets · about 85% of your )
+  ACCESSORY Side Plank                         2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+  ACCESSORY Band Row                           2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Chin-Up                            2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Band External Rotation             2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Band Internal Rotation             2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Leg Extension                      3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+
+FIELD DAY 1: Power and Coordination [power, high, ~40 min]
+  WARMUP    90/90 Hip Switch                   2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Five-Step Drop Footwork            2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Box Jump                           4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Standing Triple Jump               4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Resisted Sled Sprint               4 x 20 yd               rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Bird Dog                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  FINISHER  Suicide Ladder Run                 5 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+  ACCESSORY Agility Ladder Icky Shuffle        2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Broad Jump                         3 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Ladder In-Out                      2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+
+FIELD DAY 2: Mobility and Coordination [recovery, low, ~25 min]
+  MAIN      Sleeper Stretch                    2 x 45 s                rest 0:15  (Slow and controlled; breathe into the end range)
+  MAIN      Shoulder CARs                      2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  MAIN      Frog Stretch Rockback              2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY World's Greatest Stretch           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY Thoracic Open Book                 2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY Couch Stretch                      2 x 45 s                rest 0:15  (Slow and controlled; breathe into the end range)
+  ACCESSORY Dead Bug                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Bear Crawl                         2 x 20 yd               rest 0:45  (Smooth and precise; quality over speed)
+
+FIELD DAY 3: Change of Direction and Coordination [agility, moderate, ~35 min]
+  WARMUP    Thoracic Open Book                 2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Three-Step Drop Footwork           2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      3-Cone L-Drill                     4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
+  MAIN      5-0-5 Turn Drill                   4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
+  SECONDARY Five-Step Drop Footwork            2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  SECONDARY Single-Leg Hop Matrix              2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
+  ACCESSORY Hollow Body Hold                   2 x 30 s                rest 0:45  (Controlled reps, full rest between sets)
+  FINISHER  Gasser Sprints                     4 x 1 rep               rest 0:45  (Keep the rest short and keep moving)
+  ACCESSORY Cone Shuttle (5-10-5)              3 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
+  ACCESSORY Reaction Ball Drill                2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+
+==============================================================================
+Center (basketball), 3 gym days, 5 field days
+==============================================================================
+GYM DAY 1: Quads and Glutes [lower_strength, high, ~70 min]
+  WARMUP    World's Greatest Stretch           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Pallof Press                       2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+  MAIN      Back Squat                         4 x 3-5                 rest 2:30  (Controlled reps, full rest between sets · about 85% of your )
+  MAIN      Trap Bar Deadlift                  4 x 3-5                 rest 2:30  (Controlled reps, full rest between sets · about 85% of your )
+  SECONDARY Box Step-Up                        3 x 6-8                 rest 1:30  (Controlled reps, full rest between sets · about 75% of your )
+  ACCESSORY Barbell Hip Thrust                 3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Sled Push                          3 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+  ACCESSORY Ab Wheel Rollout                   4 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Hamstring Slider Curl              2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Dumbbell Romanian Deadlift         3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Good Morning                       3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+
+GYM DAY 2: Back and Shoulders [upper_strength, high, ~55 min]
+  WARMUP    Shoulder CARs                      2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Bird Dog                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Barbell Bench Press                4 x 3-5                 rest 2:30  (Controlled reps, full rest between sets · about 85% of your )
+  MAIN      Pull-Up                            3 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  SECONDARY Overhead Press                     4 x 4-6                 rest 2:30  (Controlled reps, full rest between sets · about 80% of your )
+  SECONDARY One-Arm Dumbbell Row               3 x 6-8                 rest 1:30  (Controlled reps, full rest between sets · about 75% of your )
+  ACCESSORY Farmer's Carry                     3 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+  ACCESSORY Prone Y-T-W Raise                  2 x 10                  rest 0:20  (Slow and controlled; breathe into the end range)
+  ACCESSORY Band Row                           2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Chin-Up                            2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Band External Rotation             2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+
+GYM DAY 3: Chest and Core [gym_power, moderate, ~55 min]
+  WARMUP    90/90 Hip Switch                   2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Dead Bug                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Kettlebell Swing                   3 x 10-12               rest 2:00  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Medicine Ball Chest Pass           3 x 5                   rest 1:15  (Crisp, submaximal jumps: stick every landing)
+  ACCESSORY Conventional Deadlift              3 x 2-4                 rest 2:30  (Controlled reps, full rest between sets · about 77% of your )
+  ACCESSORY Turkish Get-Up                     2 x 5 / side            rest 1:00  (Slow and controlled, light weight, own every position)
+  ACCESSORY Suitcase Carry                     4 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+  ACCESSORY Cable Chest Fly                    3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Dumbbell Chest Fly                 3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Parallel Bar Dip                   2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Backward Sled Drag                 2 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+
+COURT DAY 1: Power and Coordination [power, high, ~40 min]
+  WARMUP    Frog Stretch Rockback              2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Y-Drill Reaction                   2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Med Ball Overhead Backward Toss    4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Standing Triple Jump               4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Resisted Sled Sprint               4 x 20 yd               rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Bird Dog                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  FINISHER  Suicide Ladder Run                 5 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+  ACCESSORY Agility Ladder Icky Shuffle        2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Box Jump                           3 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Tennis Ball Reaction Catch         2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+
+COURT DAY 2: Mobility and Coordination [recovery, low, ~25 min]
+  MAIN      World's Greatest Stretch           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  MAIN      90/90 Hip Switch                   2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  MAIN      Thoracic Open Book                 2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY Shoulder CARs                      2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY Inchworm                           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY Hurdle Mobility Walk               2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  ACCESSORY Dead Bug                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Bear Crawl                         2 x 20 yd               rest 0:45  (Smooth and precise; quality over speed)
+
+COURT DAY 3: Power and Coordination [power, moderate, ~35 min]
+  WARMUP    Inchworm                           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Agility Ladder Icky Shuffle        2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Lateral Bound                      3 x 5                   rest 1:15  (Crisp, submaximal jumps: stick every landing)
+  SECONDARY Continuous Hurdle Hop              3 x 5                   rest 1:15  (Crisp, submaximal jumps: stick every landing)
+  SECONDARY Push-Up Start Sprint               3 x 20 yd               rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Hollow Body Hold                   2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+  FINISHER  Shuttle Intervals 15-15            4 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+  ACCESSORY Ladder In-Out                      2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Jump Squat                         2 x 5                   rest 1:15  (Crisp, submaximal jumps: stick every landing)
+  ACCESSORY Wall Ball Reaction Drill           2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+
+COURT DAY 4: Conditioning and Coordination [conditioning, moderate, ~50 min]
+  WARMUP    Couch Stretch                      2 x 45 s                rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Ladder In-Out                      2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Broad Jump Burpee                  2 x 15                  rest 0:30  (Keep the rest short and keep moving)
+  MAIN      Court Line Sprints                 5 x 1 rep               rest 0:45  (Keep the rest short and keep moving)
+  SECONDARY Gasser Sprints                     5 x 1 rep               rest 0:45  (Keep the rest short and keep moving)
+  FINISHER  Plank                              2 x 30 s                rest 0:45  (Controlled reps, full rest between sets)
+  ACCESSORY Assault Bike Intervals             4 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+  ACCESSORY Reaction Ball Drill                2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Fartlek Run                        2 x 20 min              rest -  (Steady, conversational pace)
+  ACCESSORY Carioca                            2 x 20 yd               rest 0:45  (Smooth and precise; quality over speed)
+
+COURT DAY 5: Change of Direction and Coordination [agility, moderate, ~35 min]
+  WARMUP    Hurdle Mobility Walk               2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Reaction Ball Drill                2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      T-Drill                            4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
+  MAIN      5-0-5 Turn Drill                   4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
+  SECONDARY Hexagon Hops                       2 x 5                   rest 1:00  (Smooth and precise; quality over speed)
+  SECONDARY Single-Leg Hop Matrix              2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
+  ACCESSORY Burpee                             3 x 30 s on / 30 s off  rest -  (Controlled reps, full rest between sets)
+  FINISHER  300-Yard Shuttle                   3 x 300 yd              rest 0:45  (Keep the rest short and keep moving)
+  ACCESSORY 3-Cone L-Drill                     3 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
+  ACCESSORY Jump Rope                          3 x 30 s on / 30 s off  rest -  (Smooth and precise; quality over speed)
+
+==============================================================================
+Midfielder (soccer), 4 gym days, 3 field days
+==============================================================================
+GYM DAY 1: Quads and Hamstrings [lower_strength, high, ~65 min]
+  WARMUP    World's Greatest Stretch           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Pallof Press                       2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+  MAIN      Back Squat                         4 x 3-5                 rest 2:30  (Controlled reps, full rest between sets · about 85% of your )
+  MAIN      Trap Bar Deadlift                  4 x 3-5                 rest 2:30  (Controlled reps, full rest between sets · about 85% of your )
+  SECONDARY Box Step-Up                        3 x 6-8                 rest 1:30  (Controlled reps, full rest between sets · about 75% of your )
+  ACCESSORY Barbell Hip Thrust                 3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Sled Push                          3 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+  ACCESSORY Ab Wheel Rollout                   2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Hamstring Slider Curl              2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Good Morning                       3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Lying Leg Curl                     3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+
+GYM DAY 2: Arms and Chest [upper_strength, moderate, ~50 min]
+  WARMUP    Shoulder CARs                      2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Bird Dog                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Barbell Bench Press                3 x 3-5                 rest 2:30  (Controlled reps, full rest between sets · about 75% of your )
+  MAIN      Chin-Up                            2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  SECONDARY Incline Dumbbell Press             3 x 6-8                 rest 1:30  (Controlled reps, full rest between sets · about 75% of your )
+  SECONDARY Pull-Up                            2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Farmer's Carry                     2 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+  ACCESSORY Prone Y-T-W Raise                  2 x 10                  rest 0:20  (Slow and controlled; breathe into the end range)
+  ACCESSORY Cable Curl                         3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Cable Triceps Pushdown             3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Parallel Bar Dip                   2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+
+GYM DAY 3: Shoulders and Back [gym_power, moderate, ~50 min]
+  WARMUP    90/90 Hip Switch                   2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Dead Bug                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Kettlebell Swing                   3 x 10-12               rest 2:00  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Medicine Ball Chest Pass           3 x 5                   rest 1:15  (Crisp, submaximal jumps: stick every landing)
+  ACCESSORY Conventional Deadlift              3 x 2-4                 rest 2:30  (Controlled reps, full rest between sets · about 77% of your )
+  ACCESSORY Turkish Get-Up                     2 x 5 / side            rest 1:00  (Slow and controlled, light weight, own every position)
+  ACCESSORY Band External Rotation             2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Band Internal Rotation             2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Band Row                           2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Dumbbell Shrug                     3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Bottoms-Up Kettlebell Carry        2 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+
+GYM DAY 4: Chest and Core [gym_power, moderate, ~50 min]
+  WARMUP    Frog Stretch Rockback              2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Side Plank                         2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+  MAIN      Front Squat                        3 x 3                   rest 2:00  (Explosive: move fast, stop the set if speed drops · about 50)
+  SECONDARY Medicine Ball Slam                 3 x 5                   rest 1:15  (Crisp, submaximal jumps: stick every landing)
+  ACCESSORY Dumbbell Romanian Deadlift         3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Bird Dog                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Suitcase Carry                     2 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+  ACCESSORY Cable Chest Fly                    3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Dumbbell Chest Fly                 3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Band Pull-Apart                    2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Push-Up                            2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+
+FIELD DAY 1: Conditioning and Coordination [conditioning, moderate, ~50 min]
+  WARMUP    Thoracic Open Book                 2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Agility Ladder Icky Shuffle        2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      300-Yard Shuttle                   3 x 300 yd              rest 0:45  (Keep the rest short and keep moving)
+  MAIN      Suicide Ladder Run                 5 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+  SECONDARY Gasser Sprints                     5 x 1 rep               rest 0:45  (Keep the rest short and keep moving)
+  FINISHER  Side Plank                         2 x 30 s                rest 0:45  (Controlled reps, full rest between sets)
+  ACCESSORY Assault Bike Intervals             4 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+  ACCESSORY Ladder In-Out                      2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Fartlek Run                        2 x 20 min              rest -  (Steady, conversational pace)
+  ACCESSORY Tennis Ball Reaction Catch         2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+
+FIELD DAY 2: Change of Direction and Coordination [agility, high, ~40 min]
+  WARMUP    Hurdle Mobility Walk               2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Y-Drill Reaction                   2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      T-Drill                            5 x 1 rep, full speed   rest 1:00  (Sharp, low cuts at full effort)
+  MAIN      5-0-5 Turn Drill                   5 x 1 rep, full speed   rest 1:00  (Sharp, low cuts at full effort)
+  SECONDARY Agility Ladder Icky Shuffle        3 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  SECONDARY Lateral Bound                      3 x 5                   rest 1:00  (Sharp, low cuts at full effort)
+  ACCESSORY Bear Crawl                         3 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+  FINISHER  Rowing Intervals                   5 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+  ACCESSORY 3-Cone L-Drill                     4 x 1 rep, full speed   rest 1:00  (Sharp, low cuts at full effort)
+  ACCESSORY Wall Ball Reaction Drill           2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+
+FIELD DAY 3: Power and Coordination [power, high, ~40 min]
+  WARMUP    Couch Stretch                      2 x 45 s                rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Ladder In-Out                      2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Box Jump                           4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Standing Triple Jump               4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Resisted Sled Sprint               4 x 20 yd               rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Dead Bug                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  FINISHER  Shuttle Intervals 15-15            5 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+  ACCESSORY Reaction Ball Drill                2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Broad Jump                         3 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Carioca                            2 x 20 yd               rest 0:45  (Smooth and precise; quality over speed)
+
+==============================================================================
+Pitcher (baseball), 2 gym days, 3 field days
+==============================================================================
+GYM DAY 1: Back and Arms [full_strength, high, ~75 min]
+  WARMUP    Sleeper Stretch                    2 x 45 s                rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Pallof Press                       2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+  MAIN      Conventional Deadlift              4 x 2-4                 rest 2:30  (Controlled reps, full rest between sets · about 87% of your )
+  MAIN      Dumbbell Bench Press               4 x 4-6                 rest 2:30  (Controlled reps, full rest between sets · about 82% of your )
+  MAIN      Barbell Row                        4 x 5-8                 rest 2:30  (Controlled reps, full rest between sets · about 75% of your )
+  SECONDARY Barbell Hip Thrust                 3 x 6-8                 rest 1:30  (Controlled reps, full rest between sets · about 75% of your )
+  ACCESSORY Turkish Get-Up                     3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Cable Woodchop                     3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Cable Curl                         3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Dumbbell Chest Fly                 3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Chin-Up                            2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+
+GYM DAY 2: Quads and Shoulders [gym_power, high, ~65 min]
+  WARMUP    World's Greatest Stretch           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Bird Dog                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Medicine Ball Scoop Toss           4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Push Press                         4 x 3                   rest 2:00  (Explosive: move fast, stop the set if speed drops · about 70)
+  ACCESSORY Trap Bar Deadlift                  4 x 3-5                 rest 2:30  (Controlled reps, full rest between sets · about 85% of your )
+  ACCESSORY Pallof Press                       2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+  ACCESSORY Cable Chest Fly                    3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Band Row                           2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Backward Sled Drag                 3 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+  ACCESSORY Landmine Rotation                  3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Leg Extension                      3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+
+FIELD DAY 1: Power and Coordination [power, high, ~40 min]
+  WARMUP    Shoulder CARs                      2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Agility Ladder Icky Shuffle        2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Med Ball Overhead Backward Toss    4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Standing Triple Jump               4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Hill Sprint                        4 x 20 yd               rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Bird Dog                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  FINISHER  Suicide Ladder Run                 5 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+  ACCESSORY Ladder In-Out                      2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Box Jump                           3 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Reaction Ball Drill                2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+
+FIELD DAY 2: Mobility and Coordination [recovery, low, ~25 min]
+  MAIN      Sleeper Stretch                    2 x 45 s                rest 0:15  (Slow and controlled; breathe into the end range)
+  MAIN      Shoulder CARs                      2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  MAIN      Frog Stretch Rockback              2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY World's Greatest Stretch           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY Thoracic Open Book                 2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY Hurdle Mobility Walk               2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  ACCESSORY Dead Bug                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Side Plank                         2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+
+FIELD DAY 3: Change of Direction and Coordination [agility, moderate, ~35 min]
+  WARMUP    90/90 Hip Switch                   2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Y-Drill Reaction                   2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      3-Cone L-Drill                     4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
+  MAIN      5-0-5 Turn Drill                   4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
+  SECONDARY Agility Ladder Icky Shuffle        2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  SECONDARY Skater Jump                        2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
+  ACCESSORY Bear Crawl                         2 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+  FINISHER  Rowing Intervals                   4 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+  ACCESSORY Cone Shuttle (5-10-5)              3 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
+  ACCESSORY Tennis Ball Reaction Catch         2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+
+==============================================================================
+Linebacker, 6 gym days, 5 field days
+==============================================================================
+GYM DAY 1: Quads and Glutes [lower_strength, high, ~65 min]
+  WARMUP    World's Greatest Stretch           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Pallof Press                       2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+  MAIN      Back Squat                         4 x 3-5                 rest 2:30  (Controlled reps, full rest between sets · about 85% of your )
+  MAIN      Trap Bar Deadlift                  4 x 3-5                 rest 2:30  (Controlled reps, full rest between sets · about 85% of your )
+  SECONDARY Box Step-Up                        3 x 6-8                 rest 1:30  (Controlled reps, full rest between sets · about 75% of your )
+  ACCESSORY Barbell Hip Thrust                 3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Sled Push                          3 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+  ACCESSORY Hamstring Slider Curl              2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Ab Wheel Rollout                   4 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Good Morning                       3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Backward Sled Drag                 3 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+
+GYM DAY 2: Arms and Chest [upper_strength, moderate, ~45 min]
+  WARMUP    Shoulder CARs                      2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Bird Dog                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Barbell Bench Press                3 x 3-5                 rest 2:30  (Controlled reps, full rest between sets · about 75% of your )
+  MAIN      Chin-Up                            2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  SECONDARY Incline Dumbbell Press             3 x 6-8                 rest 1:30  (Controlled reps, full rest between sets · about 75% of your )
+  SECONDARY Pull-Up                            2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Farmer's Carry                     2 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+  ACCESSORY Prone Y-T-W Raise                  2 x 10                  rest 0:20  (Slow and controlled; breathe into the end range)
+  ACCESSORY Cable Triceps Pushdown             3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Parallel Bar Dip                   2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Push-Up                            2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+
+GYM DAY 3: Core and Shoulders [recovery, low, ~25 min]
+  MAIN      World's Greatest Stretch           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  MAIN      90/90 Hip Switch                   2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  MAIN      Thoracic Open Book                 2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY Shoulder CARs                      2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY Hurdle Mobility Walk               2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY Inchworm                           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  ACCESSORY Dead Bug                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Bird Dog                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+
+GYM DAY 4: Shoulders and Chest [gym_power, moderate, ~55 min]
+  WARMUP    Frog Stretch Rockback              2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Dead Bug                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Kettlebell Swing                   3 x 10-12               rest 2:00  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Medicine Ball Chest Pass           3 x 5                   rest 1:15  (Crisp, submaximal jumps: stick every landing)
+  ACCESSORY Conventional Deadlift              3 x 2-4                 rest 2:30  (Controlled reps, full rest between sets · about 77% of your )
+  ACCESSORY Turkish Get-Up                     2 x 5 / side            rest 1:00  (Slow and controlled, light weight, own every position)
+  ACCESSORY Cable Curl                         3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Band Row                           2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Dumbbell Chest Fly                 3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Band Internal Rotation             2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Band Pull-Apart                    2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+
+GYM DAY 5: Core and Quads [recovery, low, ~25 min]
+  MAIN      Frog Stretch Rockback              2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  MAIN      Lunge with Rotation                2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  MAIN      Leg Swing Series                   2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY Couch Stretch                      2 x 45 s                rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY Adductor Rockback                  2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  SECONDARY Calf and Achilles Stretch          2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  ACCESSORY Pallof Press                       2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+  ACCESSORY Hollow Body Hold                   2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+
+GYM DAY 6: Back and Core [gym_power, moderate, ~55 min]
+  WARMUP    Hurdle Mobility Walk               2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Side Plank                         2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+  MAIN      Front Squat                        3 x 3                   rest 2:00  (Explosive: move fast, stop the set if speed drops · about 50)
+  SECONDARY Medicine Ball Slam                 3 x 5                   rest 1:15  (Crisp, submaximal jumps: stick every landing)
+  ACCESSORY Dumbbell Romanian Deadlift         3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Copenhagen Plank                   4 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+  ACCESSORY Cable Chest Fly                    3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Band External Rotation             2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Dumbbell Shrug                     3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Inverted Row                       2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Banded Lateral Walk                2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+
+FIELD DAY 1: Power and Coordination [power, high, ~40 min]
+  WARMUP    Couch Stretch                      2 x 45 s                rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Y-Drill Reaction                   2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Box Jump                           4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Standing Triple Jump               4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Hill Sprint                        4 x 20 yd               rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Burpee                             4 x 30 s on / 30 s off  rest -  (Smooth and precise; quality over speed)
+  FINISHER  Suicide Ladder Run                 5 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+  ACCESSORY Agility Ladder Icky Shuffle        2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Med Ball Overhead Backward Toss    3 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Wall Ball Reaction Drill           2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+
+FIELD DAY 2: Conditioning and Coordination [conditioning, moderate, ~35 min]
+  WARMUP    Inchworm                           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Agility Ladder Icky Shuffle        2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      300-Yard Shuttle                   3 x 300 yd              rest 0:45  (Keep the rest short and keep moving)
+  MAIN      Shuttle Intervals 15-15            5 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+  SECONDARY Rowing Intervals                   5 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+  FINISHER  Side Plank                         2 x 30 s                rest 0:45  (Controlled reps, full rest between sets)
+  ACCESSORY Assault Bike Intervals             4 x 30 s on / 30 s off  rest -  (Keep the rest short and keep moving)
+  ACCESSORY Ladder In-Out                      2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY 200-Meter Tempo Run                4 x 200 m               rest 0:45  (Keep the rest short and keep moving)
+  ACCESSORY Carioca                            2 x 20 yd               rest 0:45  (Smooth and precise; quality over speed)
+
+FIELD DAY 3: Linear Speed and Coordination [speed, moderate, ~35 min]
+  WARMUP    Walking Quad and Hamstring Reach   2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Ladder In-Out                      2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      10-Yard Acceleration               4 x 10 yd               rest 1:15  (Smooth acceleration at about 90% effort)
+  MAIN      Flying 30                          4 x 30 yd               rest 1:15  (Smooth acceleration at about 90% effort)
+  SECONDARY Lateral Bound                      3 x 5                   rest 1:15  (Crisp, submaximal jumps: stick every landing)
+  ACCESSORY Bear Crawl                         2 x 20 yd               rest 0:45  (Smooth and precise; quality over speed)
+  FINISHER  Gasser Sprints                     4 x 1 rep               rest 0:45  (Keep the rest short and keep moving)
+  ACCESSORY Reaction Ball Drill                2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY 20-Yard Sprint                     3 x 20 yd               rest 1:15  (Smooth acceleration at about 90% effort)
+  ACCESSORY Jump Rope                          3 x 30 s on / 30 s off  rest -  (Smooth and precise; quality over speed)
+
+FIELD DAY 4: Power and Coordination [power, high, ~45 min]
+  WARMUP    Adductor Rockback                  2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Reaction Ball Drill                2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Broad Jump                         4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Single-Leg Bound                   4 x 4                   rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Three-Point Start                  4 x 20 yd               rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Mountain Climber                   4 x 30 s on / 30 s off  rest -  (Smooth and precise; quality over speed)
+  FINISHER  Broad Jump Burpee                  2 x 15                  rest 0:30  (Keep the rest short and keep moving)
+  ACCESSORY Tennis Ball Reaction Catch         2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Trap Bar Jump                      3 x 3                   rest 2:00  (Explosive: move fast, stop the set if speed drops · about 65)
+  ACCESSORY Ladder Lateral Run                 2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+
+FIELD DAY 5: Change of Direction and Coordination [agility, moderate, ~50 min]
+  WARMUP    Ankle Wall Mobility                2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Carioca                            2 x 20 yd               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Shuttle Run                        4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
+  MAIN      Lateral Shuffle and Sprint         4 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
+  SECONDARY Hexagon Hops                       2 x 5                   rest 1:00  (Smooth and precise; quality over speed)
+  SECONDARY Single-Leg Hop Matrix              2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
+  ACCESSORY Plank                              2 x 30 s                rest 0:45  (Controlled reps, full rest between sets)
+  FINISHER  Fartlek Run                        2 x 20 min              rest -  (Steady, conversational pace)
+  ACCESSORY 3-Cone L-Drill                     3 x 1 rep, controlled   rest 1:00  (Technique first, about 85% effort)
+  ACCESSORY Mirror Drill                       2 x 1 rep               rest 0:45  (Smooth and precise; quality over speed)
+
+==============================================================================
+Point Guard, dumbbells and bench only, 3 gym days, 3 field days
+==============================================================================
+GYM DAY 1: Full Body [gym_power, high, ~75 min]
+  WARMUP    World's Greatest Stretch           2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Bird Dog                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Bulgarian Split Squat              4 x 3                   rest 2:00  (Explosive: move fast, stop the set if speed drops · about 65)
+  SECONDARY Incline Dumbbell Press             4 x 3                   rest 2:00  (Explosive: move fast, stop the set if speed drops · about 65)
+  ACCESSORY Single-Leg Romanian Deadlift       4 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Dead Bug                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Dumbbell Shrug                     3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Goblet Squat                       4 x 6-8                 rest 2:30  (Controlled reps, full rest between sets)
+  ACCESSORY Dumbbell Lateral Raise             3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Dumbbell Chest Fly                 3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Close-Grip Push-Up                 2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+
+GYM DAY 2: Glutes and Hamstrings [full_strength, moderate, ~45 min]
+  WARMUP    Shoulder CARs                      2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Dead Bug                           2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Dumbbell Romanian Deadlift         4 x 8-10                rest 1:30  (Controlled reps, full rest between sets · about 70% of your )
+  MAIN      Dumbbell Shoulder Press            3 x 8-10                rest 1:30  (Controlled reps, full rest between sets · about 70% of your )
+  MAIN      One-Arm Dumbbell Row               3 x 8-10                rest 1:30  (Controlled reps, full rest between sets · about 70% of your )
+  SECONDARY Single-Leg Glute Bridge            2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Copenhagen Plank                   2 x 30 s                rest 0:45  (Controlled reps, full rest between sets)
+  ACCESSORY Prone Superman Pull                2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Suitcase Carry                     2 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+  ACCESSORY Cossack Squat                      2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Glute Bridge                       2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+
+GYM DAY 3: Arms and Chest [gym_power, high, ~60 min]
+  WARMUP    90/90 Hip Switch                   2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Side Plank                         2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+  MAIN      Push-Up                            3 x 6                   rest 1:15  (Explosive: move fast, stop the set if speed drops)
+  SECONDARY Dumbbell Bench Press               4 x 3                   rest 2:00  (Explosive: move fast, stop the set if speed drops · about 65)
+  ACCESSORY Lateral Lunge                      3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Plank                              2 x 20 s / side         rest 0:30  (Smooth and precise; quality over speed)
+  ACCESSORY Cuban Press                        2 x 8-12                rest 1:15  (Controlled reps, full rest between sets)
+  ACCESSORY Chest-Supported Dumbbell Row       3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Reverse Lunge                      3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Dumbbell Rear Delt Fly             3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+  ACCESSORY Dumbbell Curl                      3 x 8-12                rest 1:00  (Controlled reps, full rest between sets · about 65% of your )
+
+COURT DAY 1: Power and Coordination [power, moderate, ~35 min]
+  WARMUP    Thoracic Open Book                 2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    Crossover Step and Go              2 x 20 yd               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Jump Squat                         3 x 5                   rest 1:15  (Crisp, submaximal jumps: stick every landing)
+  SECONDARY Lateral Bound                      3 x 5                   rest 1:15  (Crisp, submaximal jumps: stick every landing)
+  SECONDARY Hill Sprint                        3 x 20 yd               rest 1:30  (Explosive: move fast, stop the set if speed drops)
+  ACCESSORY Burpee                             3 x 30 s on / 30 s off  rest -  (Smooth and precise; quality over speed)
+  FINISHER  Court Line Sprints                 4 x 1 rep               rest 0:45  (Keep the rest short and keep moving)
+  ACCESSORY A-Skip                             2 x 20 yd               rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Split Squat Jump                   2 x 5                   rest 1:15  (Crisp, submaximal jumps: stick every landing)
+  ACCESSORY B-Skip                             2 x 20 yd               rest 0:45  (Smooth and precise; quality over speed)
+
+COURT DAY 2: Conditioning and Coordination [conditioning, moderate, ~70 min]
+  WARMUP    Frog Stretch Rockback              2 x 8-10 / side         rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    C-Skip                             2 x 20 yd               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Fartlek Run                        2 x 20 min              rest -  (Steady, conversational pace)
+  MAIN      Gasser Sprints                     5 x 1 rep               rest 0:45  (Keep the rest short and keep moving)
+  SECONDARY 30-Meter Repeat Sprints            5 x 30 m                rest 0:45  (Keep the rest short and keep moving)
+  FINISHER  Hollow Body Hold                   2 x 30 s                rest 0:45  (Controlled reps, full rest between sets)
+  ACCESSORY Broad Jump Burpee                  2 x 15                  rest 0:30  (Keep the rest short and keep moving)
+  ACCESSORY Ankling Drill                      2 x 20 yd               rest 0:45  (Smooth and precise; quality over speed)
+  ACCESSORY Zone 2 Run                         2 x 20 min              rest -  (Steady, conversational pace)
+  ACCESSORY Hop and Stick                      2 x 5                   rest 1:00  (Smooth and precise; quality over speed)
+
+COURT DAY 3: Change of Direction and Coordination [agility, high, ~40 min]
+  WARMUP    Couch Stretch                      2 x 45 s                rest 0:15  (Slow and controlled; breathe into the end range)
+  WARMUP    B-Skip                             2 x 20 yd               rest 0:45  (Smooth and precise; quality over speed)
+  MAIN      Crossover Step and Go              5 x 1 rep, full speed   rest 1:00  (Sharp, low cuts at full effort)
+  MAIN      Carioca                            5 x 1 rep, full speed   rest 1:00  (Sharp, low cuts at full effort)
+  SECONDARY C-Skip                             3 x 20 yd               rest 0:45  (Smooth and precise; quality over speed)
+  SECONDARY Single-Leg Hop Matrix              3 x 5                   rest 1:00  (Sharp, low cuts at full effort)
+  ACCESSORY Bear Crawl                         3 x 20 yd               rest 1:30  (Controlled reps, full rest between sets)
+  FINISHER  200-Meter Tempo Run                5 x 200 m               rest 0:45  (Keep the rest short and keep moving)
+  ACCESSORY Skater Jump                        2 x 5                   rest 1:00  (Sharp, low cuts at full effort)
+  ACCESSORY Wall Drive March                   2 x 8 / side            rest 0:45  (Smooth and precise; quality over speed)
+

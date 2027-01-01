@@ -279,7 +279,7 @@ export function OnboardingForm({
             <p className="mb-4 text-body text-muted">
               Pick them separately. You can change either one later on the Program tab.
             </p>
-            <DaysPerWeek gym={gymDays} field={fieldDays} onGym={setGymDays} onField={setFieldDays} />
+            <DaysPerWeek gym={gymDays} field={fieldDays} onGym={setGymDays} onField={setFieldDays} surface={sports.find((x) => x.id === sportId)?.surface === "court" ? "court" : "field"} />
           </div>
         )}
       </div>

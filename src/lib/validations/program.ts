@@ -2,15 +2,6 @@ import { z } from "zod";
 import { addDays, todayISO } from "../program/periodization";
 import { MAX_TRAINING_DAYS, MIN_TRAINING_DAYS } from "../program/schedule";
 
-export const CATEGORY_VALUES = [
-  "strength",
-  "speed_acceleration",
-  "agility_cod",
-  "conditioning",
-  "mobility_injury_prevention",
-  "position_skill",
-] as const;
-
 export const PHASE_VALUES = ["off_season", "pre_season", "in_season", "post_season"] as const;
 export const ATTRIBUTE_VALUES = ["speed", "strength", "power", "agility", "coordination", "conditioning", "mobility"] as const;
 export const BODY_AREA_VALUES = ["knee", "ankle_foot", "hip", "low_back", "shoulder", "elbow_wrist", "hamstring_groin", "other"] as const;
